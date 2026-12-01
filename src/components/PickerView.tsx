@@ -124,15 +124,15 @@ export function PickerView({
   }
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-4 px-4 py-5">
-      {/* 1. 選んだ曲（右に大きめサムネイルを配置したバランスカード） */}
+    <div className="flex flex-1 flex-col justify-start gap-4 px-4 pb-6 pt-5">
+      {/* 1. 選んだ曲（高さ固定で連続抽選時にボタン位置が動かないカード） */}
       <section aria-label="選んだ曲">
         {pickedSong ? (
-          <article className="flex min-h-[224px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:p-5">
-            <div className="flex items-stretch justify-between gap-3.5 sm:gap-4">
-              <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
-                <div>
-                  <h2 className="break-words text-xl font-bold leading-snug tracking-tight text-white sm:text-2xl">
+          <article className="flex h-[252px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[276px] sm:p-5">
+            <div className="flex h-[124px] items-stretch justify-between gap-3.5 sm:h-[144px] sm:gap-4">
+              <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="line-clamp-2 break-words text-lg font-bold leading-snug tracking-tight text-white sm:text-2xl">
                     {pickedSong.title}
                   </h2>
                   <p className="mt-1 truncate text-sm font-medium text-[#A7A7A7] sm:text-base">
@@ -140,7 +140,7 @@ export function PickerView({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     role="checkbox"
@@ -150,7 +150,7 @@ export function PickerView({
                         ? onUnmarkSung(pickedSong)
                         : onMarkSung(pickedSong)
                     }
-                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:text-sm ${
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-3.5 sm:py-2 sm:text-sm ${
                       isPickedSongSungToday
                         ? 'border-white/40 bg-[#242424] text-white'
                         : 'border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] hover:border-[#404040] hover:text-white'
@@ -183,7 +183,7 @@ export function PickerView({
                           onClick={() =>
                             setScoringEntry(latestPickedHistoryEntry)
                           }
-                          className="py-2 pl-3 pr-1.5 text-xs font-semibold tabular-nums text-white hover:text-neutral-200"
+                          className="py-1.5 pl-2.5 pr-1 text-xs font-semibold tabular-nums text-white hover:text-neutral-200 sm:py-2 sm:pl-3 sm:pr-1.5"
                         >
                           {latestPickedHistoryEntry.score}点
                         </button>
@@ -207,7 +207,7 @@ export function PickerView({
                         onClick={() =>
                           setScoringEntry(latestPickedHistoryEntry)
                         }
-                        className="rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-2 text-xs font-semibold text-[#A7A7A7] transition-colors hover:text-white"
+                        className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-1.5 text-xs font-semibold text-[#A7A7A7] transition-colors hover:text-white sm:px-3 sm:py-2"
                       >
                         + 点数
                       </button>
@@ -228,46 +228,48 @@ export function PickerView({
               )}
             </div>
 
-            {/* Bottom row: Metadata Tags */}
-            <div className="mt-4 flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-3.5">
-              {pickedSong.genres.map((genre) => (
-                <span
-                  key={genre}
-                  className="rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-1 text-xs font-medium text-white"
-                >
-                  {genre}
-                </span>
-              ))}
-              {pickedSong.tempo && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-1 text-xs text-[#A7A7A7]">
-                  <Gauge className="h-3 w-3" />
-                  {pickedSong.tempo}
-                </span>
-              )}
-              {pickedSong.estimatedBpm !== null && (
-                <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-1 text-xs tabular-nums text-[#A7A7A7]">
-                  BPM {pickedSong.estimatedBpm}
-                </span>
-              )}
-              {pickedSong.chestHigh && (
-                <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-1 text-xs tabular-nums text-[#A7A7A7]">
-                  地声 {pickedSong.chestHigh}
-                </span>
-              )}
-              {pickedSong.falsettoHigh && (
-                <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-1 text-xs tabular-nums text-[#A7A7A7]">
-                  裏声 {pickedSong.falsettoHigh}
-                </span>
-              )}
-              {!pickedSong.isClassified && (
-                <span className="rounded-full border border-[#2E2E2E] bg-[#121212] px-3 py-1 text-xs text-[#737373]">
-                  未分類
-                </span>
-              )}
+            {/* Bottom row: Fixed-height Metadata Tags area */}
+            <div className="mt-3.5 h-[72px] overflow-y-auto border-t border-white/[0.06] pt-3 sm:h-[74px]">
+              <div className="flex flex-wrap content-start gap-1.5">
+                {pickedSong.genres.map((genre) => (
+                  <span
+                    key={genre}
+                    className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] font-medium text-white sm:px-3 sm:py-1 sm:text-xs"
+                  >
+                    {genre}
+                  </span>
+                ))}
+                {pickedSong.tempo && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
+                    <Gauge className="h-3 w-3" />
+                    {pickedSong.tempo}
+                  </span>
+                )}
+                {pickedSong.estimatedBpm !== null && (
+                  <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
+                    BPM {pickedSong.estimatedBpm}
+                  </span>
+                )}
+                {pickedSong.chestHigh && (
+                  <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
+                    地声 {pickedSong.chestHigh}
+                  </span>
+                )}
+                {pickedSong.falsettoHigh && (
+                  <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
+                    裏声 {pickedSong.falsettoHigh}
+                  </span>
+                )}
+                {!pickedSong.isClassified && (
+                  <span className="rounded-full border border-[#2E2E2E] bg-[#121212] px-2.5 py-0.5 text-[11px] text-[#737373] sm:px-3 sm:py-1 sm:text-xs">
+                    未分類
+                  </span>
+                )}
+              </div>
             </div>
           </article>
         ) : (
-          <div className="flex min-h-[224px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center">
+          <div className="flex h-[252px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[276px]">
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7]">
               <Shuffle className="h-6 w-6" />
             </div>
