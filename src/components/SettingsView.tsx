@@ -133,10 +133,6 @@ export function SettingsView({
         document.body.removeChild(textarea);
       }
       setCopiedManual(true);
-      onNotify(
-        'success',
-        '説明書作成用プロンプトをコピーしました。AIに貼り付けて送信してください。'
-      );
       window.setTimeout(() => setCopiedManual(false), 2000);
     } catch {
       onNotify('error', 'クリップボードへのコピーに失敗しました。');
@@ -160,10 +156,6 @@ export function SettingsView({
         document.body.removeChild(textarea);
       }
       setCopiedPrompt(true);
-      onNotify(
-        'success',
-        `${nextBatchSongs.length}曲分の指示文をコピーしました。AIに貼り付けてください。`
-      );
       window.setTimeout(() => setCopiedPrompt(false), 2000);
     } catch {
       onNotify('error', 'クリップボードへのコピーに失敗しました。');
@@ -211,7 +203,6 @@ export function SettingsView({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    onNotify('success', `全${songs.length}曲のデータをJSONでエクスポートしました。`);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

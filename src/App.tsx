@@ -300,7 +300,6 @@ export function App() {
         current: mergedSongs.length,
         total: mergedSongs.length,
       });
-      notify('success', 'プレイリストの同期が完了しました。');
     } catch (err) {
       const errorMessage =
         err instanceof Error
@@ -324,44 +323,32 @@ export function App() {
         songsRef.current
       );
       applyClassifiedBatch(parsedBatch);
-      notify(
-        'success',
-        `${parsedBatch.length}曲の音域・タグ・読み仮名を反映しました。`
-      );
       return parsedBatch.length;
     },
-    [applyClassifiedBatch, notify]
+    [applyClassifiedBatch]
   );
 
-  const handleMarkSung = useCallback(
-    (song: Song) => {
-      const entry: HistoryEntry = {
-        entryId: `${song.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        songId: song.id,
-        title: song.title,
-        artist: song.artist,
-        thumbnailUrl: song.thumbnailUrl,
-        sungAt: new Date().toISOString(),
-      };
-      setHistory((prev) => [...prev, entry]);
-      notify('success', `「${song.title}」を履歴に追加しました。`);
-    },
-    [notify]
-  );
+  const handleMarkSung = useCallback((song: Song) => {
+    const entry: HistoryEntry = {
+      entryId: `${song.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      songId: song.id,
+      title: song.title,
+      artist: song.artist,
+      thumbnailUrl: song.thumbnailUrl,
+      sungAt: new Date().toISOString(),
+    };
+    setHistory((prev) => [...prev, entry]);
+  }, []);
 
-  const handleUnmarkSung = useCallback(
-    (song: Song) => {
-      setHistory((prev) => {
-        const lastIndex = [...prev]
-          .map((item) => item.songId)
-          .lastIndexOf(song.id);
-        if (lastIndex === -1) return prev;
-        return prev.filter((_, idx) => idx !== lastIndex);
-      });
-      notify('info', `「${song.title}」の履歴追加を取り消しました。`);
-    },
-    [notify]
-  );
+  const handleUnmarkSung = useCallback((song: Song) => {
+    setHistory((prev) => {
+      const lastIndex = [...prev]
+        .map((item) => item.songId)
+        .lastIndexOf(song.id);
+      if (lastIndex === -1) return prev;
+      return prev.filter((_, idx) => idx !== lastIndex);
+    });
+  }, []);
 
   const handleUpdateHistoryScore = useCallback(
     (entryId: string, score: number | null) => {
@@ -374,28 +361,19 @@ export function App() {
     []
   );
 
-  const handleDeleteHistoryEntry = useCallback(
-    (entryId: string) => {
-      setHistory((prev) => prev.filter((item) => item.entryId !== entryId));
-      notify('info', '履歴から1曲削除しました。');
-    },
-    [notify]
-  );
+  const handleDeleteHistoryEntry = useCallback((entryId: string) => {
+    setHistory((prev) => prev.filter((item) => item.entryId !== entryId));
+  }, []);
 
   const handleClearHistory = useCallback(() => {
     setHistory([]);
-    notify('success', '履歴をすべてリセットしました。');
-  }, [notify]);
+  }, []);
 
-  const handleSaveSong = useCallback(
-    (updated: Song) => {
-      setSongs((prev) =>
-        prev.map((s) => (s.id === updated.id ? updated : s))
-      );
-      notify('success', `「${updated.title}」の情報を保存しました。`);
-    },
-    [notify]
-  );
+  const handleSaveSong = useCallback((updated: Song) => {
+    setSongs((prev) =>
+      prev.map((s) => (s.id === updated.id ? updated : s))
+    );
+  }, []);
 
   const handleDeleteSong = useCallback(
     (songId: string) => {
@@ -403,16 +381,13 @@ export function App() {
       if (pickedSongId === songId) {
         setPickedSongId(null);
       }
-      notify('info', '曲をリストから削除しました。');
     },
-    [pickedSongId, notify]
+    [pickedSongId]
   );
 
   const handleRemoveDeletedPlaylistSongs = useCallback(() => {
-    const count = songsRef.current.filter((s) => s.removedFromPlaylist).length;
     setSongs((prev) => prev.filter((s) => !s.removedFromPlaylist));
-    notify('info', `プレイリスト外の${count}曲を削除しました。`);
-  }, [notify]);
+  }, []);
 
   const handleImportData = useCallback(
     (
@@ -456,14 +431,8 @@ export function App() {
       }
 
       setPickedSongId(null);
-      notify(
-        'success',
-        mode === 'replace'
-          ? `データを上書きインポートしました（${payload.songs.length}曲）。`
-          : `データを統合インポートしました（${payload.songs.length}曲）。`
-      );
     },
-    [notify]
+    []
   );
 
   const handleResetAllData = useCallback(() => {
@@ -474,16 +443,15 @@ export function App() {
     setPickerFilter({ ...DEFAULT_PICKER_FILTER });
     setPickedSongId(null);
     setSyncProgress(INITIAL_SYNC_PROGRESS);
-    notify('info', 'すべてのデータを初期化しました。');
-  }, [notify]);
+  }, []);
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0B0B] text-white">
+    <div className="min-h-[100dvh] bg-[#0B0B0B] text-white print:min-h-0 print:bg-white print:text-[#111111]">
       <TopHeader />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Mobile-first centered app shell */}
-      <div className="mx-auto flex min-h-[100dvh] max-w-[540px] flex-col bg-[#121212] pb-[72px] pt-[58px] sm:border-x sm:border-[#2E2E2E]">
+      <div className="mx-auto flex min-h-[100dvh] max-w-[540px] flex-col bg-[#121212] pb-[72px] pt-[58px] sm:border-x sm:border-[#2E2E2E] print:min-h-0 print:max-w-none print:border-0 print:bg-white print:p-0">
         <main className="flex flex-1 flex-col">
           {activeTab === 'picker' && (
             <PickerView

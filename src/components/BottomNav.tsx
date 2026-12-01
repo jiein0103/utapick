@@ -21,7 +21,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
   return (
     <nav
       aria-label="メインナビゲーション"
-      className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#2E2E2E] bg-[#181818] safe-bottom"
+      className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#2E2E2E] bg-[#181818] safe-bottom print:hidden"
     >
       <div className="mx-auto grid max-w-[540px] grid-cols-4">
         {items.map((item) => {
