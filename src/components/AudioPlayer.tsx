@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, RotateCw, SkipBack } from 'lucide-react';
+import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { formatRecordingDuration } from '../hooks/useAudioRecorder';
 
 interface AudioPlayerProps {
@@ -7,8 +7,6 @@ interface AudioPlayerProps {
   fallbackDurationSec: number;
   autoPlay?: boolean;
 }
-
-const SPEED_OPTIONS = [1, 1.25, 1.5, 0.75] as const;
 
 export function AudioPlayer({
   blob,
@@ -20,9 +18,6 @@ export function AudioPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(Math.max(0, fallbackDurationSec));
-  const [speedIndex, setSpeedIndex] = useState(0);
-
-  const playbackRate = SPEED_OPTIONS[speedIndex];
 
   useEffect(() => {
     const url = URL.createObjectURL(blob);
@@ -35,12 +30,6 @@ export function AudioPlayer({
       URL.revokeObjectURL(url);
     };
   }, [blob, fallbackDurationSec]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.playbackRate = playbackRate;
-  }, [playbackRate, audioUrl]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -80,7 +69,6 @@ export function AudioPlayer({
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
-      audio.playbackRate = playbackRate;
       void audio.play().catch(() => {
         // ignore play errors
       });
@@ -101,22 +89,11 @@ export function AudioPlayer({
     setCurrentTime(next);
   };
 
-  const restartFromBeginning = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.currentTime = 0;
-    setCurrentTime(0);
-  };
-
   const handleRangeChange = (value: number) => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.currentTime = value;
     setCurrentTime(value);
-  };
-
-  const cycleSpeed = () => {
-    setSpeedIndex((prev) => (prev + 1) % SPEED_OPTIONS.length);
   };
 
   const safeDuration = Math.max(duration, fallbackDurationSec, 0.01);
@@ -177,66 +154,41 @@ export function AudioPlayer({
         </div>
       </div>
 
-      {/* コントロールボタン */}
-      <div className="mt-2.5 flex items-center justify-between gap-1.5">
-        {/* 最初から */}
+      {/* コントロールボタン（-5秒 / 再生・一時停止 / +5秒） */}
+      <div className="mt-2.5 flex items-center justify-center gap-3">
         <button
           type="button"
-          onClick={restartFromBeginning}
-          aria-label="最初から再生"
-          title="最初から"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] transition-colors hover:bg-[#242424] hover:text-white"
+          onClick={() => seekBy(-5)}
+          aria-label="5秒戻す"
+          title="5秒戻す"
+          className="inline-flex h-9 items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#181818] px-3 text-xs font-semibold tabular-nums text-white transition-colors hover:bg-[#242424]"
         >
-          <SkipBack className="h-3.5 w-3.5" />
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>5</span>
         </button>
 
-        {/* -10秒 / 再生・一時停止 / +10秒 */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => seekBy(-10)}
-            aria-label="10秒戻す"
-            title="10秒戻す"
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#181818] px-2.5 text-xs font-semibold tabular-nums text-white transition-colors hover:bg-[#242424]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>10</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={togglePlay}
-            aria-label={isPlaying ? '一時停止' : '再生'}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#121212] transition-colors hover:bg-neutral-200 active:scale-95"
-          >
-            {isPlaying ? (
-              <Pause className="h-5 w-5 fill-current" />
-            ) : (
-              <Play className="ml-0.5 h-5 w-5 fill-current" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => seekBy(10)}
-            aria-label="10秒進める"
-            title="10秒進める"
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#181818] px-2.5 text-xs font-semibold tabular-nums text-white transition-colors hover:bg-[#242424]"
-          >
-            <span>10</span>
-            <RotateCw className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* 再生速度 */}
         <button
           type="button"
-          onClick={cycleSpeed}
-          aria-label="再生速度を切り替え"
-          title="再生速度を切り替え"
-          className="flex h-9 min-w-[44px] items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] px-2 text-xs font-semibold tabular-nums text-[#A7A7A7] transition-colors hover:bg-[#242424] hover:text-white"
+          onClick={togglePlay}
+          aria-label={isPlaying ? '一時停止' : '再生'}
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#121212] transition-colors hover:bg-neutral-200 active:scale-95"
         >
-          {playbackRate}x
+          {isPlaying ? (
+            <Pause className="h-5 w-5 fill-current" />
+          ) : (
+            <Play className="ml-0.5 h-5 w-5 fill-current" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => seekBy(5)}
+          aria-label="5秒進める"
+          title="5秒進める"
+          className="inline-flex h-9 items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#181818] px-3 text-xs font-semibold tabular-nums text-white transition-colors hover:bg-[#242424]"
+        >
+          <span>5</span>
+          <RotateCw className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

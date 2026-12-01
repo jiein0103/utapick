@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Check,
   ChevronRight,
   Download,
   FolderOpen,
   Loader2,
   Mic,
+  Pause,
   Play,
   Square,
   Trash2,
@@ -31,6 +31,9 @@ interface RecordViewProps {
   onDeleteRecordings: (ids: string[]) => Promise<void>;
   onClearRecordings: () => Promise<void>;
 }
+
+const LONG_PRESS_MS = 1000;
+const MOVE_CANCEL_THRESHOLD_PX = 10;
 
 function triggerBlobDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -63,6 +66,26 @@ export function RecordView({
   const [isDownloading, setIsDownloading] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
+  // 長押し＆スライド連続選択用のRef群
+  const recordingsRef = useRef<StoredRecording[]>(recordings);
+  const selectedIdsRef = useRef<Set<string>>(selectedIds);
+  const longPressTimerRef = useRef<number | null>(null);
+  const pressStartPointRef = useRef<{ x: number; y: number } | null>(null);
+  const isDragSelectingRef = useRef(false);
+  const dragStartIndexRef = useRef<number>(-1);
+  const dragActionRef = useRef<'select' | 'deselect'>('select');
+  const baseSelectedIdsRef = useRef<Set<string>>(new Set());
+  const suppressNextClickRef = useRef(false);
+  const lastTouchTimeRef = useRef(0);
+
+  useEffect(() => {
+    recordingsRef.current = recordings;
+  }, [recordings]);
+
+  useEffect(() => {
+    selectedIdsRef.current = selectedIds;
+  }, [selectedIds]);
+
   // 抽選結果が変わったら録音前タイトルに自動反映
   useEffect(() => {
     if (!isRecording && pickedSongTitle) {
@@ -82,6 +105,157 @@ export function RecordView({
       return next.size === prev.size ? prev : next;
     });
   }, [recordings]);
+
+  const clearLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const applyDragRange = useCallback((currentIndex: number) => {
+    const startIdx = dragStartIndexRef.current;
+    if (startIdx < 0 || currentIndex < 0) return;
+
+    const list = recordingsRef.current;
+    const minIdx = Math.min(startIdx, currentIndex);
+    const maxIdx = Math.max(startIdx, currentIndex);
+    const next = new Set(baseSelectedIdsRef.current);
+
+    for (let i = minIdx; i <= maxIdx; i += 1) {
+      const target = list[i];
+      if (!target) continue;
+      if (dragActionRef.current === 'select') {
+        next.add(target.id);
+      } else {
+        next.delete(target.id);
+      }
+    }
+
+    setSelectedIds(next);
+  }, []);
+
+  const updateDragAtPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = document.elementFromPoint(clientX, clientY);
+      const row = el?.closest<HTMLElement>('[data-recording-index]');
+      if (!row) return;
+      const idx = Number(row.dataset.recordingIndex);
+      if (Number.isInteger(idx) && idx >= 0) {
+        applyDragRange(idx);
+      }
+    },
+    [applyDragRange]
+  );
+
+  const endPressInteraction = useCallback(() => {
+    clearLongPressTimer();
+    pressStartPointRef.current = null;
+    if (isDragSelectingRef.current) {
+      isDragSelectingRef.current = false;
+      dragStartIndexRef.current = -1;
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 250);
+    }
+  }, [clearLongPressTimer]);
+
+  // 画面全体の移動・終了イベント（タッチ＆マウス両対応）
+  useEffect(() => {
+    if (viewMode !== 'folder') {
+      endPressInteraction();
+      return;
+    }
+
+    const handleTouchMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+
+      if (isDragSelectingRef.current) {
+        e.preventDefault();
+        updateDragAtPoint(touch.clientX, touch.clientY);
+        return;
+      }
+
+      const start = pressStartPointRef.current;
+      if (start && longPressTimerRef.current !== null) {
+        const dx = Math.abs(touch.clientX - start.x);
+        const dy = Math.abs(touch.clientY - start.y);
+        if (dx > MOVE_CANCEL_THRESHOLD_PX || dy > MOVE_CANCEL_THRESHOLD_PX) {
+          clearLongPressTimer();
+          pressStartPointRef.current = null;
+        }
+      }
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragSelectingRef.current) {
+        e.preventDefault();
+        updateDragAtPoint(e.clientX, e.clientY);
+        return;
+      }
+
+      const start = pressStartPointRef.current;
+      if (start && longPressTimerRef.current !== null) {
+        const dx = Math.abs(e.clientX - start.x);
+        const dy = Math.abs(e.clientY - start.y);
+        if (dx > MOVE_CANCEL_THRESHOLD_PX || dy > MOVE_CANCEL_THRESHOLD_PX) {
+          clearLongPressTimer();
+          pressStartPointRef.current = null;
+        }
+      }
+    };
+
+    const handleEnd = () => {
+      endPressInteraction();
+    };
+
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', handleEnd);
+    window.addEventListener('touchcancel', handleEnd);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleEnd);
+
+    return () => {
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleEnd);
+      window.removeEventListener('touchcancel', handleEnd);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleEnd);
+      clearLongPressTimer();
+    };
+  }, [viewMode, clearLongPressTimer, endPressInteraction, updateDragAtPoint]);
+
+  const beginLongPress = (
+    index: number,
+    recordingId: string,
+    clientX: number,
+    clientY: number
+  ) => {
+    clearLongPressTimer();
+    pressStartPointRef.current = { x: clientX, y: clientY };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      isDragSelectingRef.current = true;
+      dragStartIndexRef.current = index;
+      baseSelectedIdsRef.current = new Set(selectedIdsRef.current);
+      dragActionRef.current = selectedIdsRef.current.has(recordingId)
+        ? 'deselect'
+        : 'select';
+
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate(20);
+        } catch {
+          // ignore unsupported vibrate
+        }
+      }
+
+      applyDragRange(index);
+    }, LONG_PRESS_MS);
+  };
 
   const selectedRecordings = useMemo(
     () => recordings.filter((item) => selectedIds.has(item.id)),
@@ -259,63 +433,83 @@ export function RecordView({
           </div>
         ) : (
           <ul className="space-y-2.5">
-            {recordings.map((item) => {
+            {recordings.map((item, index) => {
               const isPlaying = playingId === item.id;
               const isSelected = selectedIds.has(item.id);
 
               return (
                 <li
                   key={item.id}
+                  data-recording-index={index}
                   className={`rounded-2xl border p-3 transition-colors ${
                     isSelected
-                      ? 'border-white/40 bg-[#202020]'
+                      ? 'border-white/70 bg-white/[0.12]'
                       : 'border-[#2E2E2E] bg-[#181818]'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    {/* 選択トグル（チェック＋タイトル＆時間エリア全体で押しやすい） */}
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={isSelected}
-                      onClick={() => toggleSelect(item.id)}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none"
+                    {/* タイトル＆時間（1秒長押し＆スライドで連続選択／選択モード中はタップ切替） */}
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      onContextMenu={(e) => e.preventDefault()}
+                      style={{ WebkitTouchCallout: 'none' }}
+                      onTouchStart={(e) => {
+                        const touch = e.touches[0];
+                        if (!touch) return;
+                        lastTouchTimeRef.current = Date.now();
+                        beginLongPress(
+                          index,
+                          item.id,
+                          touch.clientX,
+                          touch.clientY
+                        );
+                      }}
+                      onMouseDown={(e) => {
+                        if (e.button !== 0) return;
+                        if (Date.now() - lastTouchTimeRef.current < 500) return;
+                        beginLongPress(index, item.id, e.clientX, e.clientY);
+                      }}
+                      onClick={() => {
+                        if (suppressNextClickRef.current) return;
+                        if (hasSelection) {
+                          toggleSelect(item.id);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleSelect(item.id);
+                        }
+                      }}
+                      className="min-w-0 flex-1 select-none py-0.5 focus:outline-none"
                     >
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                          isSelected
-                            ? 'border-white bg-white text-[#121212]'
-                            : 'border-[#737373] bg-transparent'
-                        }`}
-                      >
-                        {isSelected && (
-                          <Check className="h-3 w-3" strokeWidth={3} />
-                        )}
-                      </span>
+                      <p className="truncate text-sm font-semibold text-white">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-xs tabular-nums text-[#A7A7A7]">
+                        {formatRecordingDuration(item.durationSec)}
+                      </p>
+                    </div>
 
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-white">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-xs tabular-nums text-[#A7A7A7]">
-                          {formatRecordingDuration(item.durationSec)}
-                        </p>
-                      </div>
-                    </button>
-
-                    {/* 大きめの再生ボタン（一番右） */}
+                    {/* 大きめの再生／停止（二本縦線）ボタン（一番右） */}
                     <button
                       type="button"
                       onClick={() => setPlayingId(isPlaying ? null : item.id)}
-                      aria-label={isPlaying ? 'プレイヤーを閉じる' : '再生'}
-                      title={isPlaying ? '閉じる' : '再生'}
+                      aria-label={isPlaying ? '停止' : '再生'}
+                      title={isPlaying ? '停止' : '再生'}
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors active:scale-95 ${
                         isPlaying
                           ? 'border-white bg-white text-[#121212]'
                           : 'border-white/20 bg-[#242424] text-white hover:bg-[#2E2E2E]'
                       }`}
                     >
-                      <Play className="ml-0.5 h-5 w-5 fill-current" />
+                      {isPlaying ? (
+                        <Pause className="h-5 w-5 fill-current" />
+                      ) : (
+                        <Play className="ml-0.5 h-5 w-5 fill-current" />
+                      )}
                     </button>
                   </div>
 

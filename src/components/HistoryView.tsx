@@ -29,23 +29,18 @@ function HistoryReportSheet({
 }: HistoryReportSheetProps) {
   return (
     <div className="text-[#111111]">
-      <div className="flex items-end justify-between gap-3 border-b-2 border-[#111111] pb-3">
-        <div>
+      <div className="border-b-2 border-[#111111] pb-3">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold tracking-wider text-[#555555]">
             UtaPick
           </p>
-          <h2 className="mt-0.5 text-lg font-bold sm:text-2xl">
-            カラオケ点数記録（点数順）
-          </h2>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="text-xs tabular-nums text-[#444444] sm:text-sm">
-            {todayLabel}
-          </p>
-          <p className="mt-0.5 text-xs font-semibold tabular-nums text-[#111111] sm:text-sm">
-            全 {reportHistory.length}曲
+          <p className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-[#444444] sm:text-sm">
+            {todayLabel} ・ 全 {reportHistory.length}曲
           </p>
         </div>
+        <h2 className="mt-1 whitespace-nowrap text-base font-bold sm:text-xl">
+          カラオケ点数記録（点数順）
+        </h2>
       </div>
 
       {/* 曲一覧（採点済みのみ・点数順・改行崩れを防ぐ縦2段レイアウト） */}
