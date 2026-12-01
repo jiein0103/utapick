@@ -43,47 +43,52 @@ function HistoryReportSheet({
         </div>
       </div>
 
-      {/* 曲一覧テーブル（採点済みのみ・点数順） */}
+      {/* 曲一覧（採点済みのみ・点数順・改行崩れを防ぐ縦2段レイアウト） */}
       {reportHistory.length === 0 ? (
         <p className="py-10 text-center text-sm text-[#666666]">
           点数が記録された曲がありません
         </p>
       ) : (
-        <table className="mt-4 w-full border-collapse text-xs sm:text-sm">
-          <thead>
-            <tr className="border-b border-[#111111] text-left text-[11px] text-[#555555] sm:text-xs">
-              <th className="py-2 pr-2 font-semibold sm:pr-3">曲名</th>
-              <th className="py-2 pr-2 font-semibold sm:pr-3">アーティスト</th>
-              <th className="w-11 whitespace-nowrap py-2 pr-2 font-semibold sm:w-16 sm:pr-3">
-                時刻
-              </th>
-              <th className="w-16 whitespace-nowrap py-2 text-right font-semibold sm:w-24">
-                点数
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {reportHistory.map((entry) => (
-              <tr
+        <div className="mt-3">
+          <div className="flex items-center justify-between border-b border-[#111111] pb-1.5 text-[11px] font-semibold text-[#555555]">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 text-center">#</span>
+              <span>曲名 / アーティスト</span>
+            </div>
+            <span>点数</span>
+          </div>
+
+          <ol className="divide-y divide-[#E5E5E5]">
+            {reportHistory.map((entry, index) => (
+              <li
                 key={`report-${entry.entryId}`}
-                className="border-b border-[#E5E5E5] align-top"
+                className="flex break-inside-avoid items-center gap-2.5 py-2.5"
               >
-                <td className="break-words py-2.5 pr-2 font-semibold sm:pr-3">
-                  {entry.title}
-                </td>
-                <td className="break-words py-2.5 pr-2 text-[#444444] sm:pr-3">
-                  {entry.artist}
-                </td>
-                <td className="whitespace-nowrap py-2.5 pr-2 tabular-nums text-[#555555] sm:pr-3">
-                  {formatTimeHHMM(entry.sungAt)}
-                </td>
-                <td className="whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
-                  {entry.score}点
-                </td>
-              </tr>
+                <span className="w-6 shrink-0 text-center text-xs font-bold tabular-nums text-[#555555]">
+                  {index + 1}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold leading-snug text-[#111111]">
+                    {entry.title}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug text-[#555555]">
+                    {entry.artist}
+                  </p>
+                </div>
+
+                <div className="shrink-0 text-right">
+                  <p className="whitespace-nowrap text-sm font-bold tabular-nums text-[#111111] sm:text-base">
+                    {entry.score}点
+                  </p>
+                  <p className="mt-0.5 whitespace-nowrap text-[11px] tabular-nums text-[#777777]">
+                    {formatTimeHHMM(entry.sungAt)}
+                  </p>
+                </div>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ol>
+        </div>
       )}
     </div>
   );

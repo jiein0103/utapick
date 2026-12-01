@@ -321,7 +321,7 @@ export function RecordView({
             htmlFor="record-title-input"
             className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
           >
-            録音ファイル名（MP3）
+            録音ファイル名
           </label>
           <div className="flex items-center gap-1.5">
             <input
@@ -353,14 +353,14 @@ export function RecordView({
               {formatRecordingDuration(elapsedSec)}
             </p>
             <p className="mt-1.5 text-xs text-[#A7A7A7]">
-              録音中（停止すると自動でMP3保存します）
+              録音中（停止すると自動で保存します）
             </p>
           </div>
         ) : (
           <p className="my-4 text-center text-xs text-[#A7A7A7]">
             {isEncoding
-              ? 'MP3へ変換して録音フォルダに保存中...'
-              : 'MP3形式で録音し、録音フォルダへ自動保存します'}
+              ? '保存中...'
+              : '録音をブラウザに一時保存'}
           </p>
         )}
 

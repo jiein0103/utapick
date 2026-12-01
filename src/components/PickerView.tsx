@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Check,
   Gauge,
   Loader2,
   Mic,
@@ -9,7 +8,6 @@ import {
   Settings,
   Shuffle,
   Square,
-  Trophy,
 } from 'lucide-react';
 import { DEFAULT_PICKER_FILTER } from '../constants/karaoke';
 import type { HistoryEntry, PickerFilterState, Song } from '../types';
@@ -270,19 +268,17 @@ export function PickerView({
         </button>
       </div>
 
-      {/* 3. アイコンのみのクイック操作行（歌った・点数・録音） */}
+      {/* 3. クイック操作行（歌った・点数記録・録音アイコン） */}
       <div
         className={`grid gap-2 ${
           enableScoreRecording ? 'grid-cols-3' : 'grid-cols-2'
         }`}
       >
-        {/* 歌った（アイコンのみ） */}
+        {/* 歌った */}
         <button
           type="button"
           role="checkbox"
           aria-checked={isPickedSongSungToday}
-          aria-label="歌った"
-          title="歌った"
           disabled={!pickedSong}
           onClick={() => {
             if (!pickedSong) return;
@@ -292,41 +288,33 @@ export function PickerView({
               onMarkSung(pickedSong);
             }
           }}
-          className={`flex h-11 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
             isPickedSongSungToday
               ? 'border-white bg-white text-[#121212]'
               : 'border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] hover:border-[#404040] hover:bg-[#242424] hover:text-white'
           }`}
         >
-          <Check
-            className="h-5 w-5"
-            strokeWidth={isPickedSongSungToday ? 2.75 : 2}
-          />
+          歌った
         </button>
 
-        {/* 点数記録（アイコンのみ） */}
+        {/* 点数記録 */}
         {enableScoreRecording && (
           <button
             type="button"
-            aria-label={
-              hasPickedScore && latestPickedHistoryEntry
-                ? `点数を編集（${latestPickedHistoryEntry.score}点）`
-                : '点数を記録'
-            }
             title={
               hasPickedScore && latestPickedHistoryEntry
                 ? `${latestPickedHistoryEntry.score}点`
-                : '点数を記録'
+                : '点数記録'
             }
             disabled={!pickedSong}
             onClick={handleOpenScoreModal}
-            className={`flex h-11 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
               hasPickedScore
                 ? 'border-white bg-white text-[#121212]'
                 : 'border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] hover:border-[#404040] hover:bg-[#242424] hover:text-white'
             }`}
           >
-            <Trophy className="h-5 w-5" strokeWidth={hasPickedScore ? 2.25 : 1.9} />
+            点数記録
           </button>
         )}
 
