@@ -1,25 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { encodeBlobToMp3 } from '../utils/mp3Encoder';
+import {
+  saveRecordingToFolder,
+  writeMp3ToLocalFolder,
+  type DirectoryHandleLike,
+  type StoredRecording,
+} from '../utils/recordingStorage';
 
-export interface RecordedAudio {
-  blob: Blob;
-  url: string;
-  mimeType: string;
-  extension: string;
-  durationSec: number;
-  suggestedBaseName: string;
-}
-
-interface CandidateMime {
-  mimeType: string;
-  extension: string;
-}
-
-const CANDIDATE_MIMES: CandidateMime[] = [
-  { mimeType: 'audio/webm;codecs=opus', extension: 'webm' },
-  { mimeType: 'audio/webm', extension: 'webm' },
-  { mimeType: 'audio/mp4;codecs=mp4a.40.2', extension: 'm4a' },
-  { mimeType: 'audio/mp4', extension: 'm4a' },
-  { mimeType: 'audio/ogg;codecs=opus', extension: 'ogg' },
+const CANDIDATE_MIMES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/mp4;codecs=mp4a.40.2',
+  'audio/mp4',
+  'audio/ogg;codecs=opus',
 ];
 
 interface WakeLockSentinelLike {
@@ -33,31 +26,20 @@ interface WakeLockNavigatorLike {
   };
 }
 
-function detectSupportedMime(): CandidateMime | null {
+function detectSupportedMime(): string | null {
   if (typeof MediaRecorder === 'undefined') return null;
   if (typeof MediaRecorder.isTypeSupported !== 'function') return null;
 
-  for (const candidate of CANDIDATE_MIMES) {
+  for (const mimeType of CANDIDATE_MIMES) {
     try {
-      if (MediaRecorder.isTypeSupported(candidate.mimeType)) {
-        return candidate;
+      if (MediaRecorder.isTypeSupported(mimeType)) {
+        return mimeType;
       }
     } catch {
-      // ignore unsupported check errors
+      // ignore
     }
   }
   return null;
-}
-
-function inferExtensionFromMime(mimeType: string): string {
-  const lower = mimeType.toLowerCase();
-  if (lower.includes('mp4') || lower.includes('aac') || lower.includes('m4a')) {
-    return 'm4a';
-  }
-  if (lower.includes('ogg')) return 'ogg';
-  if (lower.includes('wav')) return 'wav';
-  if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
-  return 'webm';
 }
 
 export function sanitizeAudioFileName(name: string): string {
@@ -85,13 +67,19 @@ export function formatRecordingDuration(seconds: number): string {
 }
 
 interface UseAudioRecorderOptions {
+  localFolderHandle?: DirectoryHandleLike | null;
+  onSaved?: (recording: StoredRecording, savedToLocalFolder: boolean) => void;
   onError?: (message: string) => void;
 }
 
-export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
+export function useAudioRecorder({
+  localFolderHandle = null,
+  onSaved,
+  onError,
+}: UseAudioRecorderOptions = {}) {
   const [isRecording, setIsRecording] = useState(false);
+  const [isEncoding, setIsEncoding] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [recordedAudio, setRecordedAudio] = useState<RecordedAudio | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -100,7 +88,23 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
   const startedAtRef = useRef<number>(0);
   const suggestedBaseNameRef = useRef<string>('');
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
-  const recordedUrlRef = useRef<string | null>(null);
+  const localFolderHandleRef = useRef<DirectoryHandleLike | null>(
+    localFolderHandle
+  );
+  const onSavedRef = useRef(onSaved);
+  const onErrorRef = useRef(onError);
+
+  useEffect(() => {
+    localFolderHandleRef.current = localFolderHandle;
+  }, [localFolderHandle]);
+
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   const releaseWakeLock = useCallback(async () => {
     const sentinel = wakeLockRef.current;
@@ -109,7 +113,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
       try {
         await sentinel.release();
       } catch {
-        // ignore wake lock release errors
+        // ignore
       }
     }
   }, []);
@@ -120,7 +124,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
     try {
       wakeLockRef.current = await nav.wakeLock.request('screen');
     } catch {
-      // Wake Lock is optional; ignore if browser denies it
+      // optional
     }
   }, []);
 
@@ -138,14 +142,6 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
       }
       streamRef.current = null;
     }
-  }, []);
-
-  const discardRecording = useCallback(() => {
-    if (recordedUrlRef.current) {
-      URL.revokeObjectURL(recordedUrlRef.current);
-      recordedUrlRef.current = null;
-    }
-    setRecordedAudio(null);
   }, []);
 
   // 画面復帰時に録音中なら Wake Lock を再取得
@@ -167,30 +163,23 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
       stopTimer();
       stopMediaTracks();
       void releaseWakeLock();
-      if (recordedUrlRef.current) {
-        URL.revokeObjectURL(recordedUrlRef.current);
-        recordedUrlRef.current = null;
-      }
     };
   }, [stopTimer, stopMediaTracks, releaseWakeLock]);
 
   const startRecording = useCallback(
     async (songTitle?: string | null) => {
-      if (isRecording) return;
+      if (isRecording || isEncoding) return;
 
       if (
         !navigator.mediaDevices ||
         typeof navigator.mediaDevices.getUserMedia !== 'function' ||
         typeof MediaRecorder === 'undefined'
       ) {
-        onError?.(
+        onErrorRef.current?.(
           'このブラウザは録音機能に対応していません。Safari または Chrome の最新版でお試しください。'
         );
         return;
       }
-
-      // 既存の未保存録音があれば解放
-      discardRecording();
 
       let stream: MediaStream;
       try {
@@ -203,27 +192,26 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
             },
           });
         } catch {
-          // 制約指定が端末側で拒否された場合はデフォルト設定で再試行
           stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'NotAllowedError') {
-          onError?.(
+          onErrorRef.current?.(
             'マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。'
           );
         } else if (err instanceof DOMException && err.name === 'NotFoundError') {
-          onError?.('使用できるマイクが見つかりませんでした。');
+          onErrorRef.current?.('使用できるマイクが見つかりませんでした。');
         } else {
-          onError?.('マイクの起動に失敗しました。');
+          onErrorRef.current?.('マイクの起動に失敗しました。');
         }
         return;
       }
 
-      const detected = detectSupportedMime();
+      const detectedMime = detectSupportedMime();
       let recorder: MediaRecorder;
       try {
-        recorder = detected
-          ? new MediaRecorder(stream, { mimeType: detected.mimeType })
+        recorder = detectedMime
+          ? new MediaRecorder(stream, { mimeType: detectedMime })
           : new MediaRecorder(stream);
       } catch {
         try {
@@ -232,7 +220,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
           for (const track of stream.getTracks()) {
             track.stop();
           }
-          onError?.('録音の初期化に失敗しました。');
+          onErrorRef.current?.('録音の初期化に失敗しました。');
           return;
         }
       }
@@ -261,33 +249,57 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
         setIsRecording(false);
 
         const actualMime =
-          recorder.mimeType || detected?.mimeType || 'audio/webm';
-        const extension =
-          detected?.extension || inferExtensionFromMime(actualMime);
-        const blob = new Blob(chunksRef.current, { type: actualMime });
+          recorder.mimeType || detectedMime || 'audio/webm';
+        const rawBlob = new Blob(chunksRef.current, { type: actualMime });
         chunksRef.current = [];
         recorderRef.current = null;
 
-        if (blob.size === 0) {
-          onError?.('録音データが取得できませんでした。');
+        if (rawBlob.size === 0) {
+          onErrorRef.current?.('録音データが取得できませんでした。');
           return;
         }
 
-        const url = URL.createObjectURL(blob);
-        recordedUrlRef.current = url;
         const durationSec = Math.max(
           1,
           Math.round((Date.now() - startedAtRef.current) / 1000)
         );
+        const title = suggestedBaseNameRef.current;
 
-        setRecordedAudio({
-          blob,
-          url,
-          mimeType: actualMime,
-          extension,
-          durationSec,
-          suggestedBaseName: suggestedBaseNameRef.current,
-        });
+        setIsEncoding(true);
+        void (async () => {
+          try {
+            const mp3Blob = await encodeBlobToMp3(rawBlob);
+            const stored: StoredRecording = {
+              id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              title,
+              createdAt: new Date().toISOString(),
+              durationSec,
+              sizeBytes: mp3Blob.size,
+              blob: mp3Blob,
+            };
+
+            await saveRecordingToFolder(stored);
+
+            let savedToLocalFolder = false;
+            if (localFolderHandleRef.current) {
+              savedToLocalFolder = await writeMp3ToLocalFolder(
+                localFolderHandleRef.current,
+                stored.title,
+                mp3Blob
+              );
+            }
+
+            onSavedRef.current?.(stored, savedToLocalFolder);
+          } catch (err) {
+            const msg =
+              err instanceof Error
+                ? err.message
+                : 'MP3 への変換・保存に失敗しました。';
+            onErrorRef.current?.(msg);
+          } finally {
+            setIsEncoding(false);
+          }
+        })();
       };
 
       recorder.onerror = () => {
@@ -297,7 +309,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
         recorderRef.current = null;
         chunksRef.current = [];
         setIsRecording(false);
-        onError?.('録音中にエラーが発生しました。');
+        onErrorRef.current?.('録音中にエラーが発生しました。');
       };
 
       try {
@@ -305,7 +317,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
       } catch {
         stopMediaTracks();
         recorderRef.current = null;
-        onError?.('録音を開始できませんでした。');
+        onErrorRef.current?.('録音を開始できませんでした。');
         return;
       }
 
@@ -317,8 +329,7 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
     },
     [
       isRecording,
-      discardRecording,
-      onError,
+      isEncoding,
       stopTimer,
       stopMediaTracks,
       releaseWakeLock,
@@ -342,10 +353,9 @@ export function useAudioRecorder({ onError }: UseAudioRecorderOptions = {}) {
 
   return {
     isRecording,
+    isEncoding,
     elapsedSec,
-    recordedAudio,
     startRecording,
     stopRecording,
-    discardRecording,
   };
 }

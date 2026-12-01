@@ -14,7 +14,7 @@ export type Tempo =
   | 'ミドルテンポ'
   | 'アップテンポ / スピード系';
 
-export type TabId = 'picker' | 'songs' | 'history' | 'settings';
+export type TabId = 'picker' | 'songs' | 'history' | 'records' | 'settings';
 
 export interface Song {
   id: string;

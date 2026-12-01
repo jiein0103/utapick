@@ -2,12 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { HistoryView } from './components/HistoryView';
 import { PickerView } from './components/PickerView';
-import { RecordingSaveModal } from './components/RecordingSaveModal';
+import { RecordView } from './components/RecordView';
 import { SettingsView } from './components/SettingsView';
 import { SongListView } from './components/SongListView';
 import { Toast } from './components/Toast';
 import { TopHeader } from './components/TopHeader';
 import { useAudioRecorder } from './hooks/useAudioRecorder';
+import {
+  clearRecordingFolder,
+  clearSavedLocalFolder,
+  deleteRecordingFromFolder,
+  listRecordings,
+  loadSavedLocalFolderHandle,
+  pickAndSaveLocalFolder,
+  renameRecordingInFolder,
+  type DirectoryHandleLike,
+  type StoredRecording,
+} from './utils/recordingStorage';
 import {
   CURRENT_AI_ANALYSIS_VERSION,
   DEFAULT_GEMINI_MODEL,
@@ -109,6 +120,32 @@ export function App() {
     [pickedSongId, songs]
   );
 
+  const [recordings, setRecordings] = useState<StoredRecording[]>([]);
+  const [latestRecording, setLatestRecording] =
+    useState<StoredRecording | null>(null);
+  const [localFolderHandle, setLocalFolderHandle] =
+    useState<DirectoryHandleLike | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const items = await listRecordings();
+        setRecordings(items);
+      } catch {
+        // IndexedDB 非対応環境では空のまま
+      }
+      const handle = await loadSavedLocalFolderHandle();
+      if (handle) {
+        setLocalFolderHandle(handle);
+      }
+    })();
+  }, []);
+
+  const handleRecordingSaved = useCallback((saved: StoredRecording) => {
+    setRecordings((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
+    setLatestRecording(saved);
+  }, []);
+
   const handleRecordingError = useCallback(
     (message: string) => {
       notify('error', message);
@@ -118,12 +155,78 @@ export function App() {
 
   const {
     isRecording,
+    isEncoding,
     elapsedSec,
-    recordedAudio,
     startRecording,
     stopRecording,
-    discardRecording,
-  } = useAudioRecorder({ onError: handleRecordingError });
+  } = useAudioRecorder({
+    localFolderHandle,
+    onSaved: handleRecordingSaved,
+    onError: handleRecordingError,
+  });
+
+  const handleRenameRecording = useCallback(
+    async (id: string, nextTitle: string) => {
+      try {
+        await renameRecordingInFolder(id, nextTitle);
+        setRecordings((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...item, title: nextTitle } : item
+          )
+        );
+        setLatestRecording((prev) =>
+          prev && prev.id === id ? { ...prev, title: nextTitle } : prev
+        );
+      } catch {
+        notify('error', '録音名の変更に失敗しました。');
+      }
+    },
+    [notify]
+  );
+
+  const handleDeleteRecording = useCallback(
+    async (id: string) => {
+      try {
+        await deleteRecordingFromFolder(id);
+        setRecordings((prev) => prev.filter((item) => item.id !== id));
+        setLatestRecording((prev) => (prev && prev.id === id ? null : prev));
+      } catch {
+        notify('error', '録音の削除に失敗しました。');
+      }
+    },
+    [notify]
+  );
+
+  const handleClearRecordings = useCallback(async () => {
+    try {
+      await clearRecordingFolder();
+      setRecordings([]);
+      setLatestRecording(null);
+    } catch {
+      notify('error', '録音フォルダの削除に失敗しました。');
+    }
+  }, [notify]);
+
+  const handlePickLocalFolder = useCallback(async () => {
+    try {
+      const handle = await pickAndSaveLocalFolder();
+      if (handle) {
+        setLocalFolderHandle(handle);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      notify('error', '保存先フォルダの設定に失敗しました。');
+    }
+  }, [notify]);
+
+  const handleClearLocalFolder = useCallback(async () => {
+    try {
+      await clearSavedLocalFolder();
+      setLocalFolderHandle(null);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const applyClassifiedBatch = useCallback(
     (classifiedBatch: ClassifiedSongMetadata[]) => {
@@ -467,10 +570,8 @@ export function App() {
     <div className="min-h-[100dvh] bg-[#0B0B0B] text-white print:min-h-0 print:bg-white print:text-[#111111]">
       <TopHeader
         isRecording={isRecording}
+        isEncoding={isEncoding}
         elapsedSec={elapsedSec}
-        onStartRecording={() => {
-          void startRecording(pickedSong?.title);
-        }}
         onStopRecording={stopRecording}
       />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
@@ -512,6 +613,27 @@ export function App() {
             />
           )}
 
+          {activeTab === 'records' && (
+            <RecordView
+              pickedSongTitle={pickedSong?.title ?? null}
+              isRecording={isRecording}
+              isEncoding={isEncoding}
+              elapsedSec={elapsedSec}
+              recordings={recordings}
+              latestRecording={latestRecording}
+              localFolderHandle={localFolderHandle}
+              onStartRecording={(customTitle) => {
+                void startRecording(customTitle);
+              }}
+              onStopRecording={stopRecording}
+              onRenameRecording={handleRenameRecording}
+              onDeleteRecording={handleDeleteRecording}
+              onClearRecordings={handleClearRecordings}
+              onPickLocalFolder={handlePickLocalFolder}
+              onClearLocalFolder={handleClearLocalFolder}
+            />
+          )}
+
           {activeTab === 'settings' && (
             <SettingsView
               settings={settings}
@@ -538,10 +660,6 @@ export function App() {
       </div>
 
       <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
-      <RecordingSaveModal
-        recording={recordedAudio}
-        onDiscard={discardRecording}
-      />
     </div>
   );
 }

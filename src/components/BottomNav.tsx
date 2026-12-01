@@ -1,4 +1,4 @@
-import { History, ListMusic, Settings, Shuffle } from 'lucide-react';
+import { History, ListMusic, Mic, Settings, Shuffle } from 'lucide-react';
 import type { TabId } from '../types';
 
 interface BottomNavProps {
@@ -15,6 +15,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
     { id: 'picker', label: '抽選', icon: Shuffle },
     { id: 'songs', label: '曲一覧', icon: ListMusic },
     { id: 'history', label: '履歴', icon: History },
+    { id: 'records', label: '記録', icon: Mic },
     { id: 'settings', label: '設定', icon: Settings },
   ];
 
@@ -23,7 +24,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
       aria-label="メインナビゲーション"
       className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#2E2E2E] bg-[#181818] safe-bottom print:hidden"
     >
-      <div className="mx-auto grid max-w-[540px] grid-cols-4">
+      <div className="mx-auto grid max-w-[540px] grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -42,7 +43,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               <Icon className="h-5 w-5" strokeWidth={isActive ? 2.25 : 1.75} />
               <span>{item.label}</span>
               {isActive && (
-                <span className="absolute bottom-0 left-5 right-5 h-[2px] rounded-full bg-[#1DB954]" />
+                <span className="absolute bottom-0 left-3.5 right-3.5 h-[2px] rounded-full bg-[#1DB954]" />
               )}
             </button>
           );

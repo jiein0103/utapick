@@ -1,17 +1,17 @@
-import { Mic, Square } from 'lucide-react';
+import { Loader2, Square } from 'lucide-react';
 import { formatRecordingDuration } from '../hooks/useAudioRecorder';
 
 interface TopHeaderProps {
   isRecording: boolean;
+  isEncoding: boolean;
   elapsedSec: number;
-  onStartRecording: () => void;
   onStopRecording: () => void;
 }
 
 export function TopHeader({
   isRecording,
+  isEncoding,
   elapsedSec,
-  onStartRecording,
   onStopRecording,
 }: TopHeaderProps) {
   const handleScrollToTop = () => {
@@ -65,7 +65,10 @@ export function TopHeader({
             <span className="shrink-0 text-xl font-bold tracking-tight text-white">
               UtaPick
             </span>
-            <span className="shrink-0 text-xs text-[#737373]" aria-hidden="true">
+            <span
+              className="shrink-0 text-xs text-[#737373]"
+              aria-hidden="true"
+            >
               -
             </span>
             <span className="truncate text-[11px] font-medium text-[#A7A7A7] sm:text-xs">
@@ -74,8 +77,8 @@ export function TopHeader({
           </span>
         </button>
 
-        {/* 録音コントロール */}
-        {isRecording ? (
+        {/* 録音中・MP3変換中のみヘッダー右上にインジケーター表示 */}
+        {isRecording && (
           <button
             type="button"
             onClick={onStopRecording}
@@ -88,17 +91,13 @@ export function TopHeader({
             </span>
             <Square className="h-3 w-3 fill-current" />
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onStartRecording}
-            aria-label="録音を開始"
-            title="録音を開始"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#2E2E2E] bg-[#181818] px-3 py-1.5 text-xs font-medium text-[#A7A7A7] transition-colors hover:border-[#404040] hover:bg-[#242424] hover:text-white"
-          >
-            <Mic className="h-3.5 w-3.5" />
-            <span>録音</span>
-          </button>
+        )}
+
+        {!isRecording && isEncoding && (
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#2E2E2E] bg-[#181818] px-3 py-1.5 text-xs font-medium text-[#A7A7A7]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span>MP3変換中</span>
+          </div>
         )}
       </div>
     </header>
