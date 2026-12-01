@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  ChevronRight,
+  Check,
   Download,
   FolderOpen,
   Loader2,
   Mic,
+  Pencil,
   Play,
   Square,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   formatRecordingDuration,
@@ -16,6 +18,7 @@ import {
 } from '../hooks/useAudioRecorder';
 import { formatDateTime } from '../utils/format';
 import type { StoredRecording } from '../utils/recordingStorage';
+import { AudioPlayer } from './AudioPlayer';
 import { ConfirmModal } from './ConfirmModal';
 
 interface RecordViewProps {
@@ -25,8 +28,9 @@ interface RecordViewProps {
   elapsedSec: number;
   recordings: StoredRecording[];
   latestRecording: StoredRecording | null;
-  onStartRecording: () => void;
+  onStartRecording: (customTitle?: string) => void;
   onStopRecording: () => void;
+  onRenameRecording: (id: string, nextTitle: string) => Promise<void>;
   onDeleteRecording: (id: string) => Promise<void>;
   onClearRecordings: () => Promise<void>;
 }
@@ -50,35 +54,6 @@ function downloadMp3Recording(recording: StoredRecording) {
   }, 1500);
 }
 
-interface InlineAudioPlayerProps {
-  blob: Blob;
-  autoPlay?: boolean;
-}
-
-function InlineAudioPlayer({ blob, autoPlay = false }: InlineAudioPlayerProps) {
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    const url = URL.createObjectURL(blob);
-    setAudioUrl(url);
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [blob]);
-
-  if (!audioUrl) return null;
-
-  return (
-    <audio
-      controls
-      autoPlay={autoPlay}
-      src={audioUrl}
-      preload="metadata"
-      className="h-10 w-full"
-    />
-  );
-}
-
 export function RecordView({
   pickedSongTitle,
   isRecording,
@@ -88,17 +63,36 @@ export function RecordView({
   latestRecording,
   onStartRecording,
   onStopRecording,
+  onRenameRecording,
   onDeleteRecording,
   onClearRecordings,
 }: RecordViewProps) {
   const [viewMode, setViewMode] = useState<'recorder' | 'folder'>('recorder');
+  const [titleInput, setTitleInput] = useState('');
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
-  const totalSizeBytes = useMemo(
-    () => recordings.reduce((sum, item) => sum + item.sizeBytes, 0),
-    [recordings]
-  );
+  // 抽選結果が変わったら録音前タイトルに自動反映
+  useEffect(() => {
+    if (!isRecording && pickedSongTitle) {
+      setTitleInput(pickedSongTitle);
+    }
+  }, [pickedSongTitle, isRecording]);
+
+  const handleStart = () => {
+    onStartRecording(titleInput.trim() || pickedSongTitle || undefined);
+  };
+
+  const handleCommitRename = async (id: string) => {
+    const cleaned = sanitizeAudioFileName(editingTitle);
+    if (cleaned) {
+      await onRenameRecording(id, cleaned);
+    }
+    setEditingId(null);
+    setEditingTitle('');
+  };
 
   if (viewMode === 'folder') {
     return (
@@ -108,7 +102,10 @@ export function RecordView({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setViewMode('recorder')}
+              onClick={() => {
+                setEditingId(null);
+                setViewMode('recorder');
+              }}
               aria-label="録音画面へ戻る"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-white transition-colors hover:bg-[#242424]"
             >
@@ -159,6 +156,7 @@ export function RecordView({
           <ul className="space-y-2.5">
             {recordings.map((item) => {
               const isPlaying = playingId === item.id;
+              const isEditing = editingId === item.id;
 
               return (
                 <li
@@ -167,12 +165,50 @@ export function RecordView({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold text-white">
-                        {item.title}
-                        <span className="ml-0.5 text-xs font-normal text-[#737373]">
-                          .mp3
-                        </span>
-                      </p>
+                      {isEditing ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                void handleCommitRename(item.id);
+                              } else if (e.key === 'Escape') {
+                                setEditingId(null);
+                              }
+                            }}
+                            autoFocus
+                            className="min-w-0 flex-1 rounded-lg border border-white/40 bg-[#121212] px-2.5 py-1 text-sm text-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleCommitRename(item.id);
+                            }}
+                            aria-label="名前を保存"
+                            className="rounded-full bg-white p-1.5 text-[#121212]"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            aria-label="キャンセル"
+                            className="rounded-full border border-[#2E2E2E] bg-[#242424] p-1.5 text-[#A7A7A7]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="break-words text-sm font-semibold text-white">
+                          {item.title}
+                          <span className="ml-0.5 text-xs font-normal text-[#737373]">
+                            .mp3
+                          </span>
+                        </p>
+                      )}
+
                       <p className="mt-1 text-[11px] tabular-nums text-[#A7A7A7]">
                         {formatDateTime(item.createdAt)} ・{' '}
                         {formatRecordingDuration(item.durationSec)} ・{' '}
@@ -180,49 +216,67 @@ export function RecordView({
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPlayingId(isPlaying ? null : item.id)
-                        }
-                        aria-label={isPlaying ? 'プレイヤーを閉じる' : '再生'}
-                        title={isPlaying ? '閉じる' : '再生'}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-                          isPlaying
-                            ? 'border-white bg-white text-[#121212]'
-                            : 'border-[#2E2E2E] bg-[#242424] text-white hover:bg-[#2E2E2E]'
-                        }`}
-                      >
-                        <Play className="h-3.5 w-3.5 fill-current" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => downloadMp3Recording(item)}
-                        aria-label="MP3をダウンロード"
-                        title="MP3をダウンロード"
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (playingId === item.id) setPlayingId(null);
-                          void onDeleteRecording(item.id);
-                        }}
-                        aria-label="削除"
-                        title="削除"
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#737373] transition-colors hover:border-[#E5534B]/40 hover:bg-[#E5534B]/10 hover:text-[#E5534B]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    {!isEditing && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPlayingId(isPlaying ? null : item.id)
+                          }
+                          aria-label={isPlaying ? 'プレイヤーを閉じる' : '再生'}
+                          title={isPlaying ? '閉じる' : '再生'}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+                            isPlaying
+                              ? 'border-white bg-white text-[#121212]'
+                              : 'border-[#2E2E2E] bg-[#242424] text-white hover:bg-[#2E2E2E]'
+                          }`}
+                        >
+                          <Play className="h-3.5 w-3.5 fill-current" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setEditingTitle(item.title);
+                          }}
+                          aria-label="ファイル名を変更"
+                          title="ファイル名を変更"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadMp3Recording(item)}
+                          aria-label="MP3をダウンロード"
+                          title="MP3をダウンロード"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (playingId === item.id) setPlayingId(null);
+                            void onDeleteRecording(item.id);
+                          }}
+                          aria-label="削除"
+                          title="削除"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#737373] transition-colors hover:border-[#E5534B]/40 hover:bg-[#E5534B]/10 hover:text-[#E5534B]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {isPlaying && (
-                    <div className="mt-3 rounded-xl border border-[#2E2E2E] bg-[#121212] p-2">
-                      <InlineAudioPlayer blob={item.blob} autoPlay />
+                    <div className="mt-3">
+                      <AudioPlayer
+                        blob={item.blob}
+                        fallbackDurationSec={item.durationSec}
+                        autoPlay
+                      />
                     </div>
                   )}
                 </li>
@@ -248,14 +302,20 @@ export function RecordView({
     );
   }
 
+  const isEditingLatest =
+    latestRecording !== null && editingId === latestRecording.id;
+
   return (
     <div className="flex flex-1 flex-col gap-3.5 px-4 pb-6 pt-4">
-      {/* Header */}
+      {/* Header（録音フォルダへ飛ぶボタンはここ1箇所のみ） */}
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-bold tracking-tight text-white">記録</h1>
         <button
           type="button"
-          onClick={() => setViewMode('folder')}
+          onClick={() => {
+            setEditingId(null);
+            setViewMode('folder');
+          }}
           className="inline-flex items-center gap-1.5 rounded-full border border-[#2E2E2E] bg-[#181818] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#242424]"
         >
           <FolderOpen className="h-3.5 w-3.5" />
@@ -268,11 +328,36 @@ export function RecordView({
 
       {/* Recorder Card */}
       <section className="rounded-2xl border border-[#2E2E2E] bg-[#181818] p-5">
-        {pickedSongTitle && (
-          <p className="truncate text-center text-xs font-medium text-[#A7A7A7]">
-            {pickedSongTitle}
-          </p>
-        )}
+        {/* ファイル名入力（デフォルトは抽選結果） */}
+        <div>
+          <label
+            htmlFor="record-title-input"
+            className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
+          >
+            録音ファイル名（MP3）
+          </label>
+          <div className="flex items-center gap-1.5">
+            <input
+              id="record-title-input"
+              type="text"
+              value={titleInput}
+              onChange={(e) => setTitleInput(e.target.value)}
+              disabled={isRecording || isEncoding}
+              placeholder="曲名など（空欄なら日時で自動命名）"
+              className="min-w-0 flex-1 rounded-xl border border-[#2E2E2E] bg-[#121212] px-3 py-2 text-sm text-white placeholder-[#737373] focus:border-white/40 focus:outline-none disabled:opacity-60"
+            />
+            {titleInput && !isRecording && !isEncoding && (
+              <button
+                type="button"
+                onClick={() => setTitleInput('')}
+                aria-label="タイトルをクリア"
+                className="rounded-full p-1.5 text-[#737373] hover:bg-[#242424] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Timer & Status */}
         <div className="my-5 text-center">
@@ -314,7 +399,7 @@ export function RecordView({
         ) : (
           <button
             type="button"
-            onClick={onStartRecording}
+            onClick={handleStart}
             className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-bold text-[#121212] transition-colors hover:bg-neutral-200"
           >
             <Mic className="h-4 w-4" />
@@ -326,62 +411,97 @@ export function RecordView({
       {/* Latest Saved Recording Preview */}
       {latestRecording && !isRecording && !isEncoding && (
         <section className="rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4">
-          <p className="text-[11px] font-medium text-[#A7A7A7]">
-            直前の録音（フォルダに保存済み）
-          </p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-white">
-            {latestRecording.title}.mp3
-          </p>
-          <p className="mt-0.5 text-[11px] tabular-nums text-[#737373]">
-            {formatRecordingDuration(latestRecording.durationSec)} ・{' '}
-            {formatSizeMb(latestRecording.sizeBytes)}
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium text-[#A7A7A7]">
+                直前の録音（フォルダに保存済み）
+              </p>
 
-          <div className="mt-3 rounded-xl border border-[#2E2E2E] bg-[#121212] p-2">
-            <InlineAudioPlayer blob={latestRecording.blob} />
+              {isEditingLatest ? (
+                <div className="mt-1 flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={editingTitle}
+                    onChange={(e) => setEditingTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        void handleCommitRename(latestRecording.id);
+                      } else if (e.key === 'Escape') {
+                        setEditingId(null);
+                      }
+                    }}
+                    autoFocus
+                    className="min-w-0 flex-1 rounded-lg border border-white/40 bg-[#121212] px-2.5 py-1 text-sm text-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleCommitRename(latestRecording.id);
+                    }}
+                    aria-label="名前を保存"
+                    className="rounded-full bg-white p-1.5 text-[#121212]"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(null)}
+                    aria-label="キャンセル"
+                    className="rounded-full border border-[#2E2E2E] bg-[#242424] p-1.5 text-[#A7A7A7]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-0.5 break-words text-sm font-semibold text-white">
+                  {latestRecording.title}
+                  <span className="ml-0.5 text-xs font-normal text-[#737373]">
+                    .mp3
+                  </span>
+                </p>
+              )}
+
+              <p className="mt-0.5 text-[11px] tabular-nums text-[#737373]">
+                {formatRecordingDuration(latestRecording.durationSec)} ・{' '}
+                {formatSizeMb(latestRecording.sizeBytes)}
+              </p>
+            </div>
+
+            {!isEditingLatest && (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(latestRecording.id);
+                    setEditingTitle(latestRecording.title);
+                  }}
+                  aria-label="ファイル名を変更"
+                  title="ファイル名を変更"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadMp3Recording(latestRecording)}
+                  aria-label="MP3を端末に保存"
+                  title="MP3を端末に保存"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setViewMode('folder')}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#121212] transition-colors hover:bg-neutral-200"
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              録音フォルダへ
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadMp3Recording(latestRecording)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#2E2E2E] bg-[#242424] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#2E2E2E]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              端末に保存
-            </button>
+          <div className="mt-3">
+            <AudioPlayer
+              blob={latestRecording.blob}
+              fallbackDurationSec={latestRecording.durationSec}
+            />
           </div>
         </section>
       )}
-
-      {/* Jump to Folder Card */}
-      <button
-        type="button"
-        onClick={() => setViewMode('folder')}
-        className="flex items-center justify-between gap-3 rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 text-left transition-colors hover:bg-[#242424]"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-white">
-            <FolderOpen className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-white">録音フォルダを開く</p>
-            <p className="mt-0.5 text-xs tabular-nums text-[#A7A7A7]">
-              保存済み {recordings.length}件
-              {recordings.length > 0 ? `（合計 ${formatSizeMb(totalSizeBytes)}）` : ''}
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="h-4 w-4 shrink-0 text-[#737373]" />
-      </button>
     </div>
   );
 }

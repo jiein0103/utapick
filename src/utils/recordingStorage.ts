@@ -73,6 +73,33 @@ export async function saveRecordingToFolder(
   }
 }
 
+export async function renameRecordingInFolder(
+  id: string,
+  nextTitle: string
+): Promise<void> {
+  const db = await openRecordingsDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RECORDINGS_STORE, 'readwrite');
+      const store = tx.objectStore(RECORDINGS_STORE);
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const item = getReq.result as StoredRecording | undefined;
+        if (!item) {
+          resolve();
+          return;
+        }
+        store.put({ ...item, title: nextTitle });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () =>
+        reject(tx.error ?? new Error('録音名の変更に失敗しました。'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function deleteRecordingFromFolder(id: string): Promise<void> {
   const db = await openRecordingsDb();
   try {

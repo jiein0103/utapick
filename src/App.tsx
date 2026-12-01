@@ -12,6 +12,7 @@ import {
   clearRecordingFolder,
   deleteRecordingFromFolder,
   listRecordings,
+  renameRecordingInFolder,
   type StoredRecording,
 } from './utils/recordingStorage';
 import {
@@ -152,6 +153,25 @@ export function App() {
     onSaved: handleRecordingSaved,
     onError: handleRecordingError,
   });
+
+  const handleRenameRecording = useCallback(
+    async (id: string, nextTitle: string) => {
+      try {
+        await renameRecordingInFolder(id, nextTitle);
+        setRecordings((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...item, title: nextTitle } : item
+          )
+        );
+        setLatestRecording((prev) =>
+          prev && prev.id === id ? { ...prev, title: nextTitle } : prev
+        );
+      } catch {
+        notify('error', '録音名の変更に失敗しました。');
+      }
+    },
+    [notify]
+  );
 
   const handleDeleteRecording = useCallback(
     async (id: string) => {
@@ -569,10 +589,11 @@ export function App() {
               elapsedSec={elapsedSec}
               recordings={recordings}
               latestRecording={latestRecording}
-              onStartRecording={() => {
-                void startRecording(pickedSong?.title);
+              onStartRecording={(customTitle) => {
+                void startRecording(customTitle);
               }}
               onStopRecording={stopRecording}
+              onRenameRecording={handleRenameRecording}
               onDeleteRecording={handleDeleteRecording}
               onClearRecordings={handleClearRecordings}
             />
