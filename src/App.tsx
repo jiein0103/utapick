@@ -117,8 +117,6 @@ export function App() {
   );
 
   const [recordings, setRecordings] = useState<StoredRecording[]>([]);
-  const [latestRecording, setLatestRecording] =
-    useState<StoredRecording | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -133,7 +131,6 @@ export function App() {
 
   const handleRecordingSaved = useCallback((saved: StoredRecording) => {
     setRecordings((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
-    setLatestRecording(saved);
   }, []);
 
   const handleRecordingError = useCallback(
@@ -163,9 +160,6 @@ export function App() {
             item.id === id ? { ...item, title: nextTitle } : item
           )
         );
-        setLatestRecording((prev) =>
-          prev && prev.id === id ? { ...prev, title: nextTitle } : prev
-        );
       } catch {
         notify('error', '録音名の変更に失敗しました。');
       }
@@ -178,7 +172,6 @@ export function App() {
       try {
         await deleteRecordingFromFolder(id);
         setRecordings((prev) => prev.filter((item) => item.id !== id));
-        setLatestRecording((prev) => (prev && prev.id === id ? null : prev));
       } catch {
         notify('error', '録音の削除に失敗しました。');
       }
@@ -190,7 +183,6 @@ export function App() {
     try {
       await clearRecordingFolder();
       setRecordings([]);
-      setLatestRecording(null);
     } catch {
       notify('error', '録音フォルダの削除に失敗しました。');
     }
@@ -417,17 +409,21 @@ export function App() {
     [applyClassifiedBatch]
   );
 
-  const handleMarkSung = useCallback((song: Song) => {
-    const entry: HistoryEntry = {
-      entryId: `${song.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      songId: song.id,
-      title: song.title,
-      artist: song.artist,
-      thumbnailUrl: song.thumbnailUrl,
-      sungAt: new Date().toISOString(),
-    };
-    setHistory((prev) => [...prev, entry]);
-  }, []);
+  const handleMarkSung = useCallback(
+    (song: Song, initialScore?: number | null) => {
+      const entry: HistoryEntry = {
+        entryId: `${song.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        songId: song.id,
+        title: song.title,
+        artist: song.artist,
+        thumbnailUrl: song.thumbnailUrl,
+        sungAt: new Date().toISOString(),
+        score: initialScore ?? null,
+      };
+      setHistory((prev) => [...prev, entry]);
+    },
+    []
+  );
 
   const handleUnmarkSung = useCallback((song: Song) => {
     setHistory((prev) => {
@@ -588,7 +584,6 @@ export function App() {
               isEncoding={isEncoding}
               elapsedSec={elapsedSec}
               recordings={recordings}
-              latestRecording={latestRecording}
               onStartRecording={(customTitle) => {
                 void startRecording(customTitle);
               }}

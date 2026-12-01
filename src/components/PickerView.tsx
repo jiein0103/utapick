@@ -25,12 +25,14 @@ interface PickerViewProps {
   onChangeFilter: (next: PickerFilterState) => void;
   pickedSong: Song | null;
   onPickSong: (song: Song | null) => void;
-  onMarkSung: (song: Song) => void;
+  onMarkSung: (song: Song, initialScore?: number | null) => void;
   onUnmarkSung: (song: Song) => void;
   enableScoreRecording: boolean;
   onUpdateScore: (entryId: string, score: number | null) => void;
   onNavigateSettings: () => void;
 }
+
+const PENDING_SCORE_ENTRY_ID = '__pending_score__';
 
 export function PickerView({
   songs,
@@ -68,6 +70,10 @@ export function PickerView({
   }, [pickedSong, history]);
 
   const isPickedSongSungToday = latestPickedHistoryEntry !== null;
+  const hasPickedScore =
+    latestPickedHistoryEntry !== null &&
+    latestPickedHistoryEntry.score !== null &&
+    latestPickedHistoryEntry.score !== undefined;
 
   const drawRandomSong = () => {
     if (candidates.length === 0) {
@@ -93,6 +99,23 @@ export function PickerView({
     onChangeFilter({
       ...DEFAULT_PICKER_FILTER,
       excludeSungToday: filter.excludeSungToday,
+    });
+  };
+
+  const handleOpenScoreModal = () => {
+    if (!pickedSong) return;
+    if (latestPickedHistoryEntry) {
+      setScoringEntry(latestPickedHistoryEntry);
+      return;
+    }
+    setScoringEntry({
+      entryId: PENDING_SCORE_ENTRY_ID,
+      songId: pickedSong.id,
+      title: pickedSong.title,
+      artist: pickedSong.artist,
+      thumbnailUrl: pickedSong.thumbnailUrl,
+      sungAt: new Date().toISOString(),
+      score: null,
     });
   };
 
@@ -129,102 +152,26 @@ export function PickerView({
       {/* 1. 選んだ曲（高さ固定：タグ全表示＋鍵盤音域表示） */}
       <section aria-label="選んだ曲">
         {pickedSong ? (
-          <article className="flex h-[358px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[404px] sm:p-5">
-            {/* Top: Title, Artist, History/Score + Large Square Thumbnail */}
-            <div className="flex h-[106px] items-stretch justify-between gap-3.5 sm:h-[126px] sm:gap-4">
-              <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="line-clamp-2 break-words text-lg font-bold leading-snug tracking-tight text-white sm:text-2xl">
-                    {pickedSong.title}
-                  </h2>
-                  <p className="mt-0.5 truncate text-sm font-medium text-[#A7A7A7] sm:text-base">
-                    {pickedSong.artist}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={isPickedSongSungToday}
-                    onClick={() =>
-                      isPickedSongSungToday
-                        ? onUnmarkSung(pickedSong)
-                        : onMarkSung(pickedSong)
-                    }
-                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-3.5 sm:py-2 sm:text-sm ${
-                      isPickedSongSungToday
-                        ? 'border-white/40 bg-[#242424] text-white'
-                        : 'border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] hover:border-[#404040] hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors sm:h-5 sm:w-5 ${
-                        isPickedSongSungToday
-                          ? 'border-white bg-white text-[#121212]'
-                          : 'border-[#737373] bg-transparent'
-                      }`}
-                    >
-                      {isPickedSongSungToday && (
-                        <Check
-                          className="h-3 w-3 sm:h-3.5 sm:w-3.5"
-                          strokeWidth={3}
-                        />
-                      )}
-                    </span>
-                    <span>履歴に追加</span>
-                  </button>
-
-                  {enableScoreRecording &&
-                    latestPickedHistoryEntry &&
-                    (latestPickedHistoryEntry.score !== null &&
-                    latestPickedHistoryEntry.score !== undefined ? (
-                      <div className="inline-flex items-center rounded-full border border-white/30 bg-[#242424]">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setScoringEntry(latestPickedHistoryEntry)
-                          }
-                          className="py-1.5 pl-2.5 pr-1 text-xs font-semibold tabular-nums text-white hover:text-neutral-200 sm:py-2 sm:pl-3 sm:pr-1.5"
-                        >
-                          {latestPickedHistoryEntry.score}点
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateScore(
-                              latestPickedHistoryEntry.entryId,
-                              null
-                            )
-                          }
-                          aria-label="点数を消す"
-                          className="mr-1 rounded-full p-1 text-[#A7A7A7] transition-colors hover:bg-[#2E2E2E] hover:text-white"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setScoringEntry(latestPickedHistoryEntry)
-                        }
-                        className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-1.5 text-xs font-semibold text-[#A7A7A7] transition-colors hover:text-white sm:px-3 sm:py-2"
-                      >
-                        + 点数
-                      </button>
-                    ))}
-                </div>
+          <article className="flex h-[346px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[392px] sm:p-5">
+            {/* Top: Title, Artist + Large Square Thumbnail */}
+            <div className="flex h-[96px] items-center justify-between gap-3.5 sm:h-[116px] sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="line-clamp-3 break-words text-lg font-bold leading-snug tracking-tight text-white sm:text-2xl">
+                  {pickedSong.title}
+                </h2>
+                <p className="mt-1 truncate text-sm font-medium text-[#A7A7A7] sm:text-base">
+                  {pickedSong.artist}
+                </p>
               </div>
 
               {pickedSong.thumbnailUrl ? (
                 <img
                   src={pickedSong.thumbnailUrl}
                   alt={pickedSong.title}
-                  className="h-[106px] w-[106px] shrink-0 self-center rounded-xl border border-[#2E2E2E] bg-[#242424] object-cover sm:h-[126px] sm:w-[126px]"
+                  className="h-[96px] w-[96px] shrink-0 rounded-xl border border-[#2E2E2E] bg-[#242424] object-cover sm:h-[116px] sm:w-[116px]"
                 />
               ) : (
-                <div className="flex h-[106px] w-[106px] shrink-0 self-center items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-[#737373] sm:h-[126px] sm:w-[126px]">
+                <div className="flex h-[96px] w-[96px] shrink-0 items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-[#737373] sm:h-[116px] sm:w-[116px]">
                   <Music2 className="h-9 w-9" />
                 </div>
               )}
@@ -267,7 +214,7 @@ export function PickerView({
             </div>
           </article>
         ) : (
-          <div className="flex h-[358px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[404px]">
+          <div className="flex h-[346px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[392px]">
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7]">
               <Shuffle className="h-6 w-6" />
             </div>
@@ -299,17 +246,84 @@ export function PickerView({
         )}
       </section>
 
-      {/* 2. ランダム選曲ボタン（メインCTA：緑アクセント） */}
-      <div>
+      {/* 2. アクション行：ランダム選曲（緑アクセント）＋ 歌った ＋ 点数記録 */}
+      <div className="flex items-stretch gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={drawRandomSong}
           disabled={candidates.length === 0}
-          className="flex w-full items-center justify-center gap-2.5 rounded-full bg-[#1DB954] px-6 py-4 text-base font-bold text-[#121212] transition-colors hover:bg-[#1AA34A] active:bg-[#178f40] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:bg-[#242424] disabled:text-[#737373]"
+          className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#1DB954] px-3 text-sm font-bold text-[#121212] transition-colors hover:bg-[#1AA34A] active:bg-[#178f40] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:bg-[#242424] disabled:text-[#737373] sm:gap-2 sm:px-5 sm:text-base"
         >
-          <Shuffle className="h-5 w-5" strokeWidth={2.25} />
+          <Shuffle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" strokeWidth={2.25} />
           <span>ランダム選曲</span>
         </button>
+
+        {/* 歌ったボタン */}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isPickedSongSungToday}
+          disabled={!pickedSong}
+          onClick={() => {
+            if (!pickedSong) return;
+            if (isPickedSongSungToday) {
+              onUnmarkSung(pickedSong);
+            } else {
+              onMarkSung(pickedSong);
+            }
+          }}
+          className={`inline-flex h-[52px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-sm ${
+            isPickedSongSungToday
+              ? 'border-white/40 bg-[#242424] text-white'
+              : 'border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] hover:border-[#404040] hover:text-white'
+          }`}
+        >
+          <span
+            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              isPickedSongSungToday
+                ? 'border-white bg-white text-[#121212]'
+                : 'border-[#737373] bg-transparent'
+            }`}
+          >
+            {isPickedSongSungToday && (
+              <Check className="h-3 w-3" strokeWidth={3} />
+            )}
+          </span>
+          <span>歌った</span>
+        </button>
+
+        {/* 点数記録ボタン */}
+        {enableScoreRecording &&
+          (hasPickedScore && latestPickedHistoryEntry ? (
+            <div className="inline-flex h-[52px] shrink-0 items-center rounded-full border border-white/30 bg-[#242424]">
+              <button
+                type="button"
+                onClick={() => setScoringEntry(latestPickedHistoryEntry)}
+                className="h-full whitespace-nowrap pl-2.5 pr-1 text-xs font-semibold tabular-nums text-white hover:text-neutral-200 sm:pl-3 sm:pr-1.5 sm:text-sm"
+              >
+                {latestPickedHistoryEntry.score}点
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateScore(latestPickedHistoryEntry.entryId, null)
+                }
+                aria-label="点数を消す"
+                className="mr-1 rounded-full p-1 text-[#A7A7A7] transition-colors hover:bg-[#2E2E2E] hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!pickedSong}
+              onClick={handleOpenScoreModal}
+              className="inline-flex h-[52px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#2E2E2E] bg-[#181818] px-3 text-xs font-semibold text-[#A7A7A7] transition-colors hover:border-[#404040] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:px-3.5 sm:text-sm"
+            >
+              + 点数
+            </button>
+          ))}
       </div>
 
       {/* 3. 絞り込み条件アコーディオン（対象曲数を右端1箇所に集約） */}
@@ -333,7 +347,13 @@ export function PickerView({
         entry={scoringEntry}
         onClose={() => setScoringEntry(null)}
         onSave={(entryId, score) => {
-          onUpdateScore(entryId, score);
+          if (entryId === PENDING_SCORE_ENTRY_ID) {
+            if (pickedSong && score !== null) {
+              onMarkSung(pickedSong, score);
+            }
+          } else {
+            onUpdateScore(entryId, score);
+          }
           setScoringEntry(null);
         }}
       />

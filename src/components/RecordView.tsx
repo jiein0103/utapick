@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  ChevronRight,
   Download,
   FolderOpen,
   Loader2,
@@ -27,7 +28,6 @@ interface RecordViewProps {
   isEncoding: boolean;
   elapsedSec: number;
   recordings: StoredRecording[];
-  latestRecording: StoredRecording | null;
   onStartRecording: (customTitle?: string) => void;
   onStopRecording: () => void;
   onRenameRecording: (id: string, nextTitle: string) => Promise<void>;
@@ -60,7 +60,6 @@ export function RecordView({
   isEncoding,
   elapsedSec,
   recordings,
-  latestRecording,
   onStartRecording,
   onStopRecording,
   onRenameRecording,
@@ -80,6 +79,11 @@ export function RecordView({
       setTitleInput(pickedSongTitle);
     }
   }, [pickedSongTitle, isRecording]);
+
+  const totalSizeBytes = useMemo(
+    () => recordings.reduce((sum, item) => sum + item.sizeBytes, 0),
+    [recordings]
+  );
 
   const handleStart = () => {
     onStartRecording(titleInput.trim() || pickedSongTitle || undefined);
@@ -302,28 +306,11 @@ export function RecordView({
     );
   }
 
-  const isEditingLatest =
-    latestRecording !== null && editingId === latestRecording.id;
-
   return (
     <div className="flex flex-1 flex-col gap-3.5 px-4 pb-6 pt-4">
-      {/* Header（録音フォルダへ飛ぶボタンはここ1箇所のみ） */}
+      {/* Header */}
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-bold tracking-tight text-white">記録</h1>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingId(null);
-            setViewMode('folder');
-          }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#2E2E2E] bg-[#181818] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#242424]"
-        >
-          <FolderOpen className="h-3.5 w-3.5" />
-          <span>録音フォルダ</span>
-          <span className="tabular-nums text-[#A7A7A7]">
-            ({recordings.length})
-          </span>
-        </button>
       </header>
 
       {/* Recorder Card */}
@@ -359,23 +346,23 @@ export function RecordView({
           </div>
         </div>
 
-        {/* Timer & Status */}
-        <div className="my-5 text-center">
-          <p
-            className={`text-4xl font-bold tracking-tight tabular-nums ${
-              isRecording ? 'text-[#E5534B]' : 'text-white'
-            }`}
-          >
-            {formatRecordingDuration(elapsedSec)}
+        {/* 録音中のみ秒数タイマーを表示 */}
+        {isRecording ? (
+          <div className="my-5 text-center">
+            <p className="text-4xl font-bold tracking-tight tabular-nums text-[#E5534B]">
+              {formatRecordingDuration(elapsedSec)}
+            </p>
+            <p className="mt-1.5 text-xs text-[#A7A7A7]">
+              録音中（停止すると自動でMP3保存します）
+            </p>
+          </div>
+        ) : (
+          <p className="my-4 text-center text-xs text-[#A7A7A7]">
+            {isEncoding
+              ? 'MP3へ変換して録音フォルダに保存中...'
+              : 'MP3形式で録音し、録音フォルダへ自動保存します'}
           </p>
-          <p className="mt-1.5 text-xs text-[#A7A7A7]">
-            {isRecording
-              ? '録音中（停止すると自動でMP3保存します）'
-              : isEncoding
-                ? 'MP3へ変換して録音フォルダに保存中...'
-                : 'MP3形式で録音し、録音フォルダへ自動保存します'}
-          </p>
-        </div>
+        )}
 
         {/* Record / Stop CTA */}
         {isRecording ? (
@@ -408,100 +395,31 @@ export function RecordView({
         )}
       </section>
 
-      {/* Latest Saved Recording Preview */}
-      {latestRecording && !isRecording && !isEncoding && (
-        <section className="rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium text-[#A7A7A7]">
-                直前の録音（フォルダに保存済み）
-              </p>
-
-              {isEditingLatest ? (
-                <div className="mt-1 flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={editingTitle}
-                    onChange={(e) => setEditingTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        void handleCommitRename(latestRecording.id);
-                      } else if (e.key === 'Escape') {
-                        setEditingId(null);
-                      }
-                    }}
-                    autoFocus
-                    className="min-w-0 flex-1 rounded-lg border border-white/40 bg-[#121212] px-2.5 py-1 text-sm text-white focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleCommitRename(latestRecording.id);
-                    }}
-                    aria-label="名前を保存"
-                    className="rounded-full bg-white p-1.5 text-[#121212]"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(null)}
-                    aria-label="キャンセル"
-                    className="rounded-full border border-[#2E2E2E] bg-[#242424] p-1.5 text-[#A7A7A7]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-0.5 break-words text-sm font-semibold text-white">
-                  {latestRecording.title}
-                  <span className="ml-0.5 text-xs font-normal text-[#737373]">
-                    .mp3
-                  </span>
-                </p>
-              )}
-
-              <p className="mt-0.5 text-[11px] tabular-nums text-[#737373]">
-                {formatRecordingDuration(latestRecording.durationSec)} ・{' '}
-                {formatSizeMb(latestRecording.sizeBytes)}
-              </p>
-            </div>
-
-            {!isEditingLatest && (
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingId(latestRecording.id);
-                    setEditingTitle(latestRecording.title);
-                  }}
-                  aria-label="ファイル名を変更"
-                  title="ファイル名を変更"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadMp3Recording(latestRecording)}
-                  aria-label="MP3を端末に保存"
-                  title="MP3を端末に保存"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] transition-colors hover:text-white"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
+      {/* 録音フォルダへ飛ぶボタン（ここ1箇所のみ） */}
+      <button
+        type="button"
+        onClick={() => {
+          setEditingId(null);
+          setViewMode('folder');
+        }}
+        className="flex items-center justify-between gap-3 rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 text-left transition-colors hover:bg-[#242424]"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-white">
+            <FolderOpen className="h-5 w-5" />
           </div>
-
-          <div className="mt-3">
-            <AudioPlayer
-              blob={latestRecording.blob}
-              fallbackDurationSec={latestRecording.durationSec}
-            />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-white">録音フォルダ</p>
+            <p className="mt-0.5 text-xs tabular-nums text-[#A7A7A7]">
+              保存済み {recordings.length}件
+              {recordings.length > 0
+                ? `（合計 ${formatSizeMb(totalSizeBytes)}）`
+                : ''}
+            </p>
           </div>
-        </section>
-      )}
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-[#737373]" />
+      </button>
     </div>
   );
 }

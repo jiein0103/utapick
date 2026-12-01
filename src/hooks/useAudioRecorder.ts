@@ -236,6 +236,7 @@ export function useAudioRecorder({
         stopMediaTracks();
         void releaseWakeLock();
         setIsRecording(false);
+        setElapsedSec(0);
 
         const actualMime =
           recorder.mimeType || detectedMime || 'audio/webm';
@@ -288,6 +289,7 @@ export function useAudioRecorder({
         recorderRef.current = null;
         chunksRef.current = [];
         setIsRecording(false);
+        setElapsedSec(0);
         onErrorRef.current?.('録音中にエラーが発生しました。');
       };
 

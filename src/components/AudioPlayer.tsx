@@ -43,6 +43,24 @@ export function AudioPlayer({
   }, [playbackRate, audioUrl]);
 
   useEffect(() => {
+    if (!isPlaying) return;
+    let frameId = 0;
+
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio) {
+        setCurrentTime(audio.currentTime);
+      }
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isPlaying]);
+
+  useEffect(() => {
     if (!autoPlay || !audioUrl) return;
     const audio = audioRef.current;
     if (!audio) return;
@@ -144,7 +162,7 @@ export function AudioPlayer({
           type="range"
           min={0}
           max={safeDuration}
-          step={0.1}
+          step="any"
           value={Math.min(currentTime, safeDuration)}
           onChange={(e) => handleRangeChange(Number(e.target.value))}
           aria-label="再生位置"
