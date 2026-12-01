@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Check,
   Gauge,
   Loader2,
   Mic,
@@ -274,7 +275,7 @@ export function PickerView({
           enableScoreRecording ? 'grid-cols-3' : 'grid-cols-2'
         }`}
       >
-        {/* 歌った */}
+        {/* 歌った（チェックボックス付き・白反転なし） */}
         <button
           type="button"
           role="checkbox"
@@ -288,16 +289,27 @@ export function PickerView({
               onMarkSung(pickedSong);
             }
           }}
-          className={`flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
+          className={`flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
             isPickedSongSungToday
-              ? 'border-white bg-white text-[#121212]'
+              ? 'border-white/35 bg-[#242424] text-white'
               : 'border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] hover:border-[#404040] hover:bg-[#242424] hover:text-white'
           }`}
         >
-          歌った
+          <span
+            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
+              isPickedSongSungToday
+                ? 'border-white bg-white text-[#121212]'
+                : 'border-[#737373] bg-transparent'
+            }`}
+          >
+            {isPickedSongSungToday && (
+              <Check className="h-3 w-3" strokeWidth={3} />
+            )}
+          </span>
+          <span>歌った</span>
         </button>
 
-        {/* 点数記録（記録後は記録した点数を表示） */}
+        {/* 点数記録（記録後は記録した点数を表示・白反転なし） */}
         {enableScoreRecording && (
           <button
             type="button"
@@ -310,7 +322,7 @@ export function PickerView({
             onClick={handleOpenScoreModal}
             className={`flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
               hasPickedScore
-                ? 'border-white bg-white text-[#121212]'
+                ? 'border-white/35 bg-[#242424] text-white'
                 : 'border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] hover:border-[#404040] hover:bg-[#242424] hover:text-white'
             }`}
           >
