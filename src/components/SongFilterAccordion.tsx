@@ -44,30 +44,10 @@ export function SongFilterAccordion({
     const nextInclude = exists
       ? filter.includeGenres.filter((g) => g !== genre)
       : [...filter.includeGenres, genre];
-    const nextExclude = exists
-      ? filter.excludeGenres
-      : filter.excludeGenres.filter((g) => g !== genre);
 
     onChangeFilter({
       ...filter,
       includeGenres: nextInclude,
-      excludeGenres: nextExclude,
-    });
-  };
-
-  const toggleExcludeGenre = (genre: Genre) => {
-    const exists = filter.excludeGenres.includes(genre);
-    const nextExclude = exists
-      ? filter.excludeGenres.filter((g) => g !== genre)
-      : [...filter.excludeGenres, genre];
-    const nextInclude = exists
-      ? filter.includeGenres
-      : filter.includeGenres.filter((g) => g !== genre);
-
-    onChangeFilter({
-      ...filter,
-      includeGenres: nextInclude,
-      excludeGenres: nextExclude,
     });
   };
 
@@ -125,14 +105,6 @@ export function SongFilterAccordion({
               )}
             </span>
           )}
-          {filter.excludeGenres.map((g) => (
-            <span
-              key={`ex-${g}`}
-              className="rounded-full border border-[#E5534B]/40 bg-[#242424] px-2.5 py-1 text-[11px] text-[#E5534B]"
-            >
-              除外: {g}
-            </span>
-          ))}
           {filter.tempos.map((t) => (
             <span
               key={`tm-${t}`}
@@ -180,7 +152,7 @@ export function SongFilterAccordion({
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-white">
-                ジャンル（含める）
+                ジャンル
               </span>
               <div className="inline-flex rounded-full border border-[#2E2E2E] bg-[#121212] p-0.5 text-[11px]">
                 <button
@@ -235,33 +207,6 @@ export function SongFilterAccordion({
                 ? 'OR: 選択したジャンルのいずれかを含む曲'
                 : 'AND: 選択したジャンルをすべて含む曲'}
             </p>
-          </div>
-
-          {/* Exclude Genres (NOT) */}
-          <div>
-            <span className="mb-2 block text-xs font-semibold text-white">
-              除外ジャンル（NOT検索・例: バラード以外）
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {GENRES.map((genre) => {
-                const excluded = filter.excludeGenres.includes(genre);
-                return (
-                  <button
-                    key={`exc-${genre}`}
-                    type="button"
-                    onClick={() => toggleExcludeGenre(genre)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      excluded
-                        ? 'border-[#E5534B] bg-[#E5534B]/15 text-[#E5534B]'
-                        : 'border-[#2E2E2E] bg-[#242424] text-[#A7A7A7] hover:text-white'
-                    }`}
-                  >
-                    {excluded && <X className="h-3 w-3" />}
-                    {genre}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           {/* Tempo */}

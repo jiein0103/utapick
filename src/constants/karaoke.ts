@@ -42,7 +42,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 export const DEFAULT_PICKER_FILTER: PickerFilterState = {
   includeGenres: [],
   genreMatchMode: 'OR',
-  excludeGenres: [],
   tempos: [],
   maxChestHigh: '',
   chestHighMode: 'lte',

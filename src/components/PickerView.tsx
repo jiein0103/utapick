@@ -129,7 +129,7 @@ export function PickerView({
       {/* 1. 選んだ曲（高さ固定：タグ全表示＋鍵盤音域表示） */}
       <section aria-label="選んだ曲">
         {pickedSong ? (
-          <article className="flex h-[364px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[416px] sm:p-5">
+          <article className="flex h-[382px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[434px] sm:p-5">
             {/* Top: Title, Artist, History/Score + Large Square Thumbnail */}
             <div className="flex h-[106px] items-stretch justify-between gap-3.5 sm:h-[126px] sm:gap-4">
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
@@ -267,7 +267,7 @@ export function PickerView({
             </div>
           </article>
         ) : (
-          <div className="flex h-[364px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[416px]">
+          <div className="flex h-[382px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[434px]">
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7]">
               <Shuffle className="h-6 w-6" />
             </div>

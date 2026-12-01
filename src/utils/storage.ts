@@ -221,11 +221,6 @@ export function loadPickerFilter(): PickerFilterState {
         )
       : [],
     genreMatchMode: parsed.genreMatchMode === 'AND' ? 'AND' : 'OR',
-    excludeGenres: Array.isArray(parsed.excludeGenres)
-      ? parsed.excludeGenres.filter((g): g is Genre =>
-          (GENRES as readonly string[]).includes(g)
-        )
-      : [],
     tempos: Array.isArray(parsed.tempos)
       ? parsed.tempos.filter((t): t is Tempo =>
           (TEMPOS as readonly string[]).includes(t)

@@ -38,8 +38,8 @@ const KEY_WIDTH = 20;
 const TOTAL_WIDTH = WHITE_KEYS.length * KEY_WIDTH; // 360
 const ARROW_AREA_HEIGHT = 24;
 const WHITE_KEY_HEIGHT = 96;
-const BLACK_KEY_WIDTH = 13.2;
-const BLACK_KEY_HEIGHT = 50;
+const BLACK_KEY_WIDTH = 13.8;
+const BLACK_KEY_HEIGHT = 52;
 const TOTAL_HEIGHT = ARROW_AREA_HEIGHT + WHITE_KEY_HEIGHT;
 
 const MIN_DISPLAY_INDEX = getPitchIndex(WHITE_KEYS[0].pitch) ?? 0;
@@ -209,30 +209,27 @@ export function PitchKeyboard({ chestHigh, falsettoHigh }: PitchKeyboardProps) {
 
   return (
     <div className="w-full">
+      {/* 右上: 地声最高音・裏声最高音 */}
+      <div className="mb-1 flex items-center justify-end gap-3 text-[11px] tabular-nums">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+          <span className="h-2 w-2 rounded-full bg-[#DC2626]" />
+          <span className="text-[#A7A7A7] font-medium">地声最高音</span>
+          <span>{normalizedChest ?? 'なし'}</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+          <span className="h-2 w-2 rounded-full bg-[#9333EA]" />
+          <span className="text-[#A7A7A7] font-medium">裏声最高音</span>
+          <span>{normalizedFalsetto ?? 'なし'}</span>
+        </span>
+      </div>
+
       <svg
         viewBox={`0 0 ${TOTAL_WIDTH} ${TOTAL_HEIGHT}`}
         className="block w-full"
         role="img"
-        aria-label={
-          normalizedChest || normalizedFalsetto
-            ? `音域鍵盤 地声最高音 ${normalizedChest ?? 'なし'} 裏声最高音 ${normalizedFalsetto ?? 'なし'}`
-            : '音域鍵盤（未設定）'
-        }
+        aria-label={`音域鍵盤 地声最高音 ${normalizedChest ?? 'なし'} 裏声最高音 ${normalizedFalsetto ?? 'なし'}`}
       >
-        {/* 上部 ←→ 範囲インジケーター（完全モノトーン） */}
-        {!hasChestRange && !hasFalsettoRange && (
-          <text
-            x={TOTAL_WIDTH / 2}
-            y={14}
-            textAnchor="middle"
-            fill="#737373"
-            fontSize="9"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
-          >
-            音域未設定
-          </text>
-        )}
-
+        {/* 上部 ←→ 範囲インジケーター */}
         {hasChestRange && (
           <RangeArrow
             x1={2}
@@ -274,18 +271,19 @@ export function PitchKeyboard({ chestHigh, falsettoHigh }: PitchKeyboardProps) {
             const isFalsettoPeak = normalizedFalsetto === key.pitch;
             const isPeak = isChestPeak || isFalsettoPeak;
 
-            const fill = isChestPeak
-              ? '#404040'
-              : isFalsettoPeak
-                ? '#595959'
+            const fill = isFalsettoPeak
+              ? '#9333EA'
+              : isChestPeak
+                ? '#DC2626'
                 : '#EBEBEB';
             const textFill = isPeak ? '#FFFFFF' : '#181818';
 
-            // 縦書き文字を白鍵の下部（黒鍵より下: y=55〜92）に中央揃え配置
+            // 縦書き文字を白鍵下部（y=54〜94）にはみ出ない最大サイズで配置
             const charsCount = key.pitch.length;
-            const stepY = charsCount >= 5 ? 7.4 : 8.2;
+            const fontSize = charsCount <= 3 ? 9.2 : 8.2;
+            const stepY = charsCount <= 3 ? 10.6 : 8.1;
             const blockHeight = (charsCount - 1) * stepY;
-            const startY = 56 + (34 - blockHeight) / 2;
+            const startY = 58.5 + (34 - blockHeight) / 2;
 
             return (
               <g key={key.pitch}>
@@ -304,7 +302,7 @@ export function PitchKeyboard({ chestHigh, falsettoHigh }: PitchKeyboardProps) {
                   cx={x + KEY_WIDTH / 2}
                   startY={startY}
                   stepY={stepY}
-                  fontSize={6.8}
+                  fontSize={fontSize}
                   fill={textFill}
                 />
               </g>
@@ -319,17 +317,18 @@ export function PitchKeyboard({ chestHigh, falsettoHigh }: PitchKeyboardProps) {
             const isFalsettoPeak = normalizedFalsetto === key.sharpPitch;
             const isPeak = isChestPeak || isFalsettoPeak;
 
-            const fill = isChestPeak
-              ? '#666666'
-              : isFalsettoPeak
-                ? '#7A7A7A'
+            const fill = isFalsettoPeak
+              ? '#9333EA'
+              : isChestPeak
+                ? '#DC2626'
                 : '#1E1E1E';
-            const textFill = isPeak ? '#FFFFFF' : '#D4D4D4';
+            const textFill = isPeak ? '#FFFFFF' : '#E0E0E0';
 
             const charsCount = key.sharpPitch.length;
-            const stepY = charsCount >= 6 ? 7.0 : 7.8;
+            const fontSize = charsCount <= 4 ? 8.2 : 7.3;
+            const stepY = charsCount <= 4 ? 9.8 : 7.7;
             const blockHeight = (charsCount - 1) * stepY;
-            const startY = 7 + (BLACK_KEY_HEIGHT - 12 - blockHeight) / 2;
+            const startY = 8.5 + (BLACK_KEY_HEIGHT - 12 - blockHeight) / 2;
 
             return (
               <g key={key.sharpPitch}>
@@ -348,7 +347,7 @@ export function PitchKeyboard({ chestHigh, falsettoHigh }: PitchKeyboardProps) {
                   cx={x + BLACK_KEY_WIDTH / 2}
                   startY={startY}
                   stepY={stepY}
-                  fontSize={6.2}
+                  fontSize={fontSize}
                   fill={textFill}
                 />
               </g>

@@ -66,7 +66,6 @@ export type PitchMatchMode = 'lte' | 'exact';
 export interface PickerFilterState {
   includeGenres: Genre[];
   genreMatchMode: GenreMatchMode;
-  excludeGenres: Genre[];
   tempos: Tempo[];
   maxChestHigh: string;
   chestHighMode: PitchMatchMode;

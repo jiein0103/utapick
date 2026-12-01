@@ -21,14 +21,6 @@ export function filterSongsForPicker(
       return false;
     }
 
-    // 除外ジャンル（NOT検索）
-    if (filter.excludeGenres.length > 0) {
-      const hasExcluded = filter.excludeGenres.some((g) =>
-        song.genres.includes(g)
-      );
-      if (hasExcluded) return false;
-    }
-
     // 含めるジャンル（AND / OR検索）
     if (filter.includeGenres.length > 0) {
       if (filter.genreMatchMode === 'AND') {
@@ -111,7 +103,6 @@ export function getArtistCounts(
 export function countActivePickerFilters(filter: PickerFilterState): number {
   let count = 0;
   if (filter.includeGenres.length > 0) count += 1;
-  if (filter.excludeGenres.length > 0) count += 1;
   if (filter.tempos.length > 0) count += 1;
   if (filter.maxChestHigh) count += 1;
   if (filter.maxFalsettoHigh) count += 1;
