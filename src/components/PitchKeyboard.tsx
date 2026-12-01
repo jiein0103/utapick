@@ -3,199 +3,371 @@ import { getPitchIndex, normalizePitch } from '../utils/pitch';
 interface PitchKeyboardProps {
   chestHigh?: string | null;
   falsettoHigh?: string | null;
-  compact?: boolean;
 }
 
 interface WhiteKeyDef {
   pitch: string;
   sharpPitch?: string;
-  anchorLabel?: string;
 }
 
 /**
- * mid1G 〜 hihiD（白鍵19鍵＋黒鍵13鍵）の標準カラオケ音域鍵盤
+ * mid2A 〜 hihiD（白鍵18鍵＋黒鍵12鍵）のカラオケ音域鍵盤
  */
 const WHITE_KEYS: readonly WhiteKeyDef[] = [
-  { pitch: 'mid1G', sharpPitch: 'mid1G#' },
-  { pitch: 'mid2A', sharpPitch: 'mid2A#', anchorLabel: 'mid2A' },
+  { pitch: 'mid2A', sharpPitch: 'mid2A#' },
   { pitch: 'mid2B' },
-  { pitch: 'mid2C', sharpPitch: 'mid2C#', anchorLabel: 'mid2C' },
+  { pitch: 'mid2C', sharpPitch: 'mid2C#' },
   { pitch: 'mid2D', sharpPitch: 'mid2D#' },
   { pitch: 'mid2E' },
   { pitch: 'mid2F', sharpPitch: 'mid2F#' },
   { pitch: 'mid2G', sharpPitch: 'mid2G#' },
-  { pitch: 'hiA', sharpPitch: 'hiA#', anchorLabel: 'hiA' },
+  { pitch: 'hiA', sharpPitch: 'hiA#' },
   { pitch: 'hiB' },
-  { pitch: 'hiC', sharpPitch: 'hiC#', anchorLabel: 'hiC' },
+  { pitch: 'hiC', sharpPitch: 'hiC#' },
   { pitch: 'hiD', sharpPitch: 'hiD#' },
   { pitch: 'hiE' },
   { pitch: 'hiF', sharpPitch: 'hiF#' },
   { pitch: 'hiG', sharpPitch: 'hiG#' },
-  { pitch: 'hihiA', sharpPitch: 'hihiA#', anchorLabel: 'hihiA' },
+  { pitch: 'hihiA', sharpPitch: 'hihiA#' },
   { pitch: 'hihiB' },
-  { pitch: 'hihiC', sharpPitch: 'hihiC#', anchorLabel: 'hihiC' },
+  { pitch: 'hihiC', sharpPitch: 'hihiC#' },
   { pitch: 'hihiD' },
 ] as const;
 
-const HI_A_INDEX = getPitchIndex('hiA') ?? 0;
+const KEY_WIDTH = 20;
+const TOTAL_WIDTH = WHITE_KEYS.length * KEY_WIDTH; // 360
+const ARROW_AREA_HEIGHT = 24;
+const WHITE_KEY_HEIGHT = 96;
+const BLACK_KEY_WIDTH = 13.2;
+const BLACK_KEY_HEIGHT = 50;
+const TOTAL_HEIGHT = ARROW_AREA_HEIGHT + WHITE_KEY_HEIGHT;
 
-function getKeyFill(params: {
-  pitch: string;
-  isBlack: boolean;
-  chestIdx: number | null;
-  falsettoIdx: number | null;
-}): string {
-  const { pitch, isBlack, chestIdx, falsettoIdx } = params;
+const MIN_DISPLAY_INDEX = getPitchIndex(WHITE_KEYS[0].pitch) ?? 0;
+const MAX_DISPLAY_INDEX =
+  getPitchIndex(WHITE_KEYS[WHITE_KEYS.length - 1].pitch) ?? 0;
+
+/**
+ * 音名に対応する鍵盤中央の X 座標を返す（範囲外は端へクランプ）
+ */
+function getPitchCenterX(pitch: string | null): number | null {
+  if (!pitch) return null;
   const idx = getPitchIndex(pitch);
-  if (idx === null) {
-    return isBlack ? '#1F1F1F' : '#EAEAEA';
-  }
+  if (idx === null) return null;
 
-  // 最優先: 裏声最高音（紫）・地声最高音（赤）のピンポイント強調
-  if (falsettoIdx !== null && idx === falsettoIdx) {
-    return '#9333EA';
-  }
-  if (chestIdx !== null && idx === chestIdx) {
-    return '#DC2626';
-  }
+  if (idx < MIN_DISPLAY_INDEX) return 4;
+  if (idx > MAX_DISPLAY_INDEX) return TOTAL_WIDTH - 4;
 
-  // 地声レンジの塗り分け（参考画像同様：mid帯は薄青、hi帯以上は薄赤）
-  if (chestIdx !== null && idx < chestIdx) {
-    if (idx < HI_A_INDEX) {
-      return isBlack ? '#5B86B8' : '#CFE2F7';
+  for (let i = 0; i < WHITE_KEYS.length; i += 1) {
+    if (WHITE_KEYS[i].pitch === pitch) {
+      return i * KEY_WIDTH + KEY_WIDTH / 2;
     }
-    return isBlack ? '#B85C66' : '#F6CFD4';
+    if (WHITE_KEYS[i].sharpPitch === pitch) {
+      return (i + 1) * KEY_WIDTH;
+    }
   }
-
-  // 地声最高音〜裏声最高音の区間（裏声ゾーン）は薄紫
-  if (
-    falsettoIdx !== null &&
-    idx < falsettoIdx &&
-    (chestIdx === null || idx > chestIdx)
-  ) {
-    return isBlack ? '#7E5BB8' : '#E3D3F8';
-  }
-
-  return isBlack ? '#1F1F1F' : '#EAEAEA';
+  return null;
 }
 
-export function PitchKeyboard({
-  chestHigh,
-  falsettoHigh,
-  compact = false,
-}: PitchKeyboardProps) {
+/**
+ * 文字列を1文字ずつ縦積みした SVG <text> 要素を返す
+ */
+function VerticalPitchLabel({
+  text,
+  cx,
+  startY,
+  stepY,
+  fontSize,
+  fill,
+}: {
+  text: string;
+  cx: number;
+  startY: number;
+  stepY: number;
+  fontSize: number;
+  fill: string;
+}) {
+  const chars = text.split('');
+  return (
+    <text
+      x={cx}
+      textAnchor="middle"
+      fill={fill}
+      fontSize={fontSize}
+      fontWeight={700}
+      fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+      style={{ userSelect: 'none' }}
+    >
+      {chars.map((ch, i) => (
+        <tspan key={`${text}-${i}`} x={cx} y={startY + i * stepY}>
+          {ch}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/**
+ * 上部の ←─── ラベル ───→ 範囲矢印を描画する
+ */
+function RangeArrow({
+  x1,
+  x2,
+  label,
+  stroke,
+  textFill,
+}: {
+  x1: number;
+  x2: number;
+  label: string;
+  stroke: string;
+  textFill: string;
+}) {
+  const safeX1 = Math.min(x1, x2);
+  const safeX2 = Math.max(x1, x2);
+  const span = safeX2 - safeX1;
+  if (span < 4) return null;
+
+  const lineY = 16;
+  const midX = (safeX1 + safeX2) / 2;
+  const head = Math.min(4.2, span / 3);
+
+  return (
+    <g>
+      {/* ラベル（矢印ラインのすぐ上） */}
+      <text
+        x={midX}
+        y={9.5}
+        textAnchor="middle"
+        fill={textFill}
+        fontSize="8.5"
+        fontWeight={600}
+        fontFamily="ui-sans-serif, system-ui, sans-serif"
+        style={{ userSelect: 'none' }}
+      >
+        {label}
+      </text>
+
+      {/* 横ライン */}
+      <line
+        x1={safeX1 + 1}
+        y1={lineY}
+        x2={safeX2 - 1}
+        y2={lineY}
+        stroke={stroke}
+        strokeWidth="1.2"
+      />
+
+      {/* 左矢頭 ← */}
+      <polyline
+        points={`${safeX1 + head},${lineY - 2.8} ${safeX1 + 0.8},${lineY} ${safeX1 + head},${lineY + 2.8}`}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* 右矢頭 → */}
+      <polyline
+        points={`${safeX2 - head},${lineY - 2.8} ${safeX2 - 0.8},${lineY} ${safeX2 - head},${lineY + 2.8}`}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* 右端（最高音）から鍵盤への目盛り線 */}
+      <line
+        x1={safeX2}
+        y1={lineY}
+        x2={safeX2}
+        y2={ARROW_AREA_HEIGHT}
+        stroke={stroke}
+        strokeWidth="1"
+        strokeDasharray="1.5 1.5"
+      />
+    </g>
+  );
+}
+
+export function PitchKeyboard({ chestHigh, falsettoHigh }: PitchKeyboardProps) {
   const normalizedChest = normalizePitch(chestHigh);
   const normalizedFalsetto = normalizePitch(falsettoHigh);
+  const chestX = getPitchCenterX(normalizedChest);
+  const falsettoX = getPitchCenterX(normalizedFalsetto);
+
   const chestIdx = getPitchIndex(normalizedChest);
   const falsettoIdx = getPitchIndex(normalizedFalsetto);
 
-  const keyWidth = 20;
-  const totalWidth = WHITE_KEYS.length * keyWidth;
-  const whiteHeight = compact ? 42 : 52;
-  const blackWidth = 12.6;
-  const blackHeight = compact ? 25 : 31;
+  const hasChestRange = chestX !== null;
+  const hasFalsettoRange =
+    falsettoX !== null &&
+    (chestIdx === null || (falsettoIdx !== null && falsettoIdx > chestIdx));
+
+  const falsettoStartX = hasChestRange ? chestX + 2 : 2;
 
   return (
     <div className="w-full">
-      {/* Legend row */}
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-medium text-[#A7A7A7]">音域</span>
-        <div className="flex items-center gap-3 tabular-nums">
-          {normalizedChest ? (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-              <span className="h-2 w-2 rounded-full bg-[#DC2626]" />
-              地声 {normalizedChest}
-            </span>
-          ) : (
-            <span className="text-[#737373]">音域未設定</span>
-          )}
-          {normalizedFalsetto && (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-              <span className="h-2 w-2 rounded-full bg-[#9333EA]" />
-              裏声 {normalizedFalsetto}
-            </span>
-          )}
-        </div>
-      </div>
+      <svg
+        viewBox={`0 0 ${TOTAL_WIDTH} ${TOTAL_HEIGHT}`}
+        className="block w-full"
+        role="img"
+        aria-label={
+          normalizedChest || normalizedFalsetto
+            ? `音域鍵盤 地声最高音 ${normalizedChest ?? 'なし'} 裏声最高音 ${normalizedFalsetto ?? 'なし'}`
+            : '音域鍵盤（未設定）'
+        }
+      >
+        {/* 上部 ←→ 範囲インジケーター（完全モノトーン） */}
+        {!hasChestRange && !hasFalsettoRange && (
+          <text
+            x={TOTAL_WIDTH / 2}
+            y={14}
+            textAnchor="middle"
+            fill="#737373"
+            fontSize="9"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
+          >
+            音域未設定
+          </text>
+        )}
 
-      {/* Piano SVG */}
-      <div className="overflow-hidden rounded-lg border border-[#2E2E2E] bg-[#121212]">
-        <svg
-          viewBox={`0 0 ${totalWidth} ${whiteHeight}`}
-          className="block w-full"
-          role="img"
-          aria-label={
-            normalizedChest || normalizedFalsetto
-              ? `音域鍵盤 地声最高音 ${normalizedChest ?? 'なし'} 裏声最高音 ${normalizedFalsetto ?? 'なし'}`
-              : '音域鍵盤（未設定）'
-          }
-        >
-          {/* White keys */}
+        {hasChestRange && (
+          <RangeArrow
+            x1={2}
+            x2={chestX}
+            label="地声"
+            stroke="#FFFFFF"
+            textFill="#FFFFFF"
+          />
+        )}
+
+        {hasFalsettoRange && falsettoX !== null && (
+          <RangeArrow
+            x1={falsettoStartX}
+            x2={falsettoX}
+            label="裏声"
+            stroke="#A7A7A7"
+            textFill="#A7A7A7"
+          />
+        )}
+
+        {/* 鍵盤本体 */}
+        <g transform={`translate(0, ${ARROW_AREA_HEIGHT})`}>
+          {/* 外枠背景 */}
+          <rect
+            x={0.5}
+            y={0.5}
+            width={TOTAL_WIDTH - 1}
+            height={WHITE_KEY_HEIGHT - 1}
+            rx={6}
+            fill="#121212"
+            stroke="#2E2E2E"
+            strokeWidth="1"
+          />
+
+          {/* 白鍵 */}
           {WHITE_KEYS.map((key, idx) => {
-            const x = idx * keyWidth;
-            const fill = getKeyFill({
-              pitch: key.pitch,
-              isBlack: false,
-              chestIdx,
-              falsettoIdx,
-            });
+            const x = idx * KEY_WIDTH;
+            const isChestPeak = normalizedChest === key.pitch;
+            const isFalsettoPeak = normalizedFalsetto === key.pitch;
+            const isPeak = isChestPeak || isFalsettoPeak;
+
+            const fill = isChestPeak
+              ? '#404040'
+              : isFalsettoPeak
+                ? '#595959'
+                : '#EBEBEB';
+            const textFill = isPeak ? '#FFFFFF' : '#181818';
+
+            // 縦書き文字を白鍵の下部（黒鍵より下: y=55〜92）に中央揃え配置
+            const charsCount = key.pitch.length;
+            const stepY = charsCount >= 5 ? 7.4 : 8.2;
+            const blockHeight = (charsCount - 1) * stepY;
+            const startY = 56 + (34 - blockHeight) / 2;
+
             return (
-              <rect
-                key={key.pitch}
-                x={x}
-                y={0}
-                width={keyWidth}
-                height={whiteHeight}
-                fill={fill}
-                stroke="#2E2E2E"
-                strokeWidth="0.9"
-              />
+              <g key={key.pitch}>
+                <rect
+                  x={x}
+                  y={0}
+                  width={KEY_WIDTH}
+                  height={WHITE_KEY_HEIGHT}
+                  rx={idx === 0 || idx === WHITE_KEYS.length - 1 ? 3 : 0}
+                  fill={fill}
+                  stroke="#2E2E2E"
+                  strokeWidth="0.9"
+                />
+                <VerticalPitchLabel
+                  text={key.pitch}
+                  cx={x + KEY_WIDTH / 2}
+                  startY={startY}
+                  stepY={stepY}
+                  fontSize={6.8}
+                  fill={textFill}
+                />
+              </g>
             );
           })}
 
-          {/* Black keys */}
+          {/* 黒鍵 */}
           {WHITE_KEYS.map((key, idx) => {
             if (!key.sharpPitch) return null;
-            const x = (idx + 1) * keyWidth - blackWidth / 2;
-            const fill = getKeyFill({
-              pitch: key.sharpPitch,
-              isBlack: true,
-              chestIdx,
-              falsettoIdx,
-            });
+            const x = (idx + 1) * KEY_WIDTH - BLACK_KEY_WIDTH / 2;
+            const isChestPeak = normalizedChest === key.sharpPitch;
+            const isFalsettoPeak = normalizedFalsetto === key.sharpPitch;
+            const isPeak = isChestPeak || isFalsettoPeak;
+
+            const fill = isChestPeak
+              ? '#666666'
+              : isFalsettoPeak
+                ? '#7A7A7A'
+                : '#1E1E1E';
+            const textFill = isPeak ? '#FFFFFF' : '#D4D4D4';
+
+            const charsCount = key.sharpPitch.length;
+            const stepY = charsCount >= 6 ? 7.0 : 7.8;
+            const blockHeight = (charsCount - 1) * stepY;
+            const startY = 7 + (BLACK_KEY_HEIGHT - 12 - blockHeight) / 2;
+
             return (
-              <rect
-                key={key.sharpPitch}
-                x={x}
-                y={0}
-                width={blackWidth}
-                height={blackHeight}
-                rx="1.5"
-                fill={fill}
-                stroke="#181818"
-                strokeWidth="0.8"
-              />
+              <g key={key.sharpPitch}>
+                <rect
+                  x={x}
+                  y={0}
+                  width={BLACK_KEY_WIDTH}
+                  height={BLACK_KEY_HEIGHT}
+                  rx="2"
+                  fill={fill}
+                  stroke="#121212"
+                  strokeWidth="0.9"
+                />
+                <VerticalPitchLabel
+                  text={key.sharpPitch}
+                  cx={x + BLACK_KEY_WIDTH / 2}
+                  startY={startY}
+                  stepY={stepY}
+                  fontSize={6.2}
+                  fill={textFill}
+                />
+              </g>
             );
           })}
-        </svg>
-      </div>
 
-      {/* Anchor pitch scale ticks */}
-      <div className="relative mt-1 h-3.5 select-none">
-        {WHITE_KEYS.map((key, idx) => {
-          if (!key.anchorLabel) return null;
-          const leftPercent = ((idx + 0.5) / WHITE_KEYS.length) * 100;
-          return (
-            <span
-              key={key.pitch}
-              style={{ left: `${leftPercent}%` }}
-              className="absolute -translate-x-1/2 font-mono text-[9px] text-[#737373]"
-            >
-              {key.anchorLabel}
-            </span>
-          );
-        })}
-      </div>
+          {/* 鍵盤外枠の仕上げ線 */}
+          <rect
+            x={0.5}
+            y={0.5}
+            width={TOTAL_WIDTH - 1}
+            height={WHITE_KEY_HEIGHT - 1}
+            rx={6}
+            fill="none"
+            stroke="#2E2E2E"
+            strokeWidth="1"
+          />
+        </g>
+      </svg>
     </div>
   );
 }

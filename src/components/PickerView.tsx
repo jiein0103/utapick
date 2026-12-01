@@ -129,9 +129,9 @@ export function PickerView({
       {/* 1. 選んだ曲（高さ固定：タグ全表示＋鍵盤音域表示） */}
       <section aria-label="選んだ曲">
         {pickedSong ? (
-          <article className="flex h-[330px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[364px] sm:p-5">
+          <article className="flex h-[364px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[416px] sm:p-5">
             {/* Top: Title, Artist, History/Score + Large Square Thumbnail */}
-            <div className="flex h-[112px] items-stretch justify-between gap-3.5 sm:h-[132px] sm:gap-4">
+            <div className="flex h-[106px] items-stretch justify-between gap-3.5 sm:h-[126px] sm:gap-4">
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="line-clamp-2 break-words text-lg font-bold leading-snug tracking-tight text-white sm:text-2xl">
@@ -221,17 +221,17 @@ export function PickerView({
                 <img
                   src={pickedSong.thumbnailUrl}
                   alt={pickedSong.title}
-                  className="h-[112px] w-[112px] shrink-0 self-center rounded-xl border border-[#2E2E2E] bg-[#242424] object-cover sm:h-[132px] sm:w-[132px]"
+                  className="h-[106px] w-[106px] shrink-0 self-center rounded-xl border border-[#2E2E2E] bg-[#242424] object-cover sm:h-[126px] sm:w-[126px]"
                 />
               ) : (
-                <div className="flex h-[112px] w-[112px] shrink-0 self-center items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-[#737373] sm:h-[132px] sm:w-[132px]">
+                <div className="flex h-[106px] w-[106px] shrink-0 self-center items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-[#737373] sm:h-[126px] sm:w-[126px]">
                   <Music2 className="h-9 w-9" />
                 </div>
               )}
             </div>
 
             {/* Middle: Tags (all visible without scrolling) */}
-            <div className="mt-3 flex min-h-[54px] flex-wrap content-start gap-1.5 border-t border-white/[0.06] pt-2.5">
+            <div className="mt-2.5 flex min-h-[50px] flex-wrap content-start gap-1.5 border-t border-white/[0.06] pt-2.5">
               {pickedSong.genres.map((genre) => (
                 <span
                   key={genre}
@@ -259,16 +259,15 @@ export function PickerView({
             </div>
 
             {/* Bottom: Piano Keyboard Vocal Range */}
-            <div className="mt-2.5 border-t border-white/[0.06] pt-2.5">
+            <div className="mt-2 border-t border-white/[0.06] pt-2">
               <PitchKeyboard
                 chestHigh={pickedSong.chestHigh}
                 falsettoHigh={pickedSong.falsettoHigh}
-                compact
               />
             </div>
           </article>
         ) : (
-          <div className="flex h-[330px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[364px]">
+          <div className="flex h-[364px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[416px]">
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7]">
               <Shuffle className="h-6 w-6" />
             </div>
