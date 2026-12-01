@@ -7,36 +7,9 @@ export interface StoredRecording {
   blob: Blob;
 }
 
-export interface DirectoryHandleLike {
-  name: string;
-  getFileHandle: (
-    name: string,
-    options?: { create?: boolean }
-  ) => Promise<{
-    createWritable: () => Promise<{
-      write: (data: Blob) => Promise<void>;
-      close: () => Promise<void>;
-    }>;
-  }>;
-  queryPermission?: (descriptor?: {
-    mode?: 'read' | 'readwrite';
-  }) => Promise<'granted' | 'denied' | 'prompt'>;
-  requestPermission?: (descriptor?: {
-    mode?: 'read' | 'readwrite';
-  }) => Promise<'granted' | 'denied' | 'prompt'>;
-}
-
-interface DirectoryPickerWindow extends Window {
-  showDirectoryPicker?: (options?: {
-    mode?: 'read' | 'readwrite';
-  }) => Promise<DirectoryHandleLike>;
-}
-
 const DB_NAME = 'utapick-recordings-db';
 const DB_VERSION = 1;
 const RECORDINGS_STORE = 'recordings';
-const META_STORE = 'meta';
-const LOCAL_FOLDER_KEY = 'local-folder-handle';
 
 function openRecordingsDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -51,9 +24,6 @@ function openRecordingsDb(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(RECORDINGS_STORE)) {
         db.createObjectStore(RECORDINGS_STORE, { keyPath: 'id' });
-      }
-      if (!db.objectStoreNames.contains(META_STORE)) {
-        db.createObjectStore(META_STORE);
       }
     };
 
@@ -103,33 +73,6 @@ export async function saveRecordingToFolder(
   }
 }
 
-export async function renameRecordingInFolder(
-  id: string,
-  nextTitle: string
-): Promise<void> {
-  const db = await openRecordingsDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(RECORDINGS_STORE, 'readwrite');
-      const store = tx.objectStore(RECORDINGS_STORE);
-      const getReq = store.get(id);
-      getReq.onsuccess = () => {
-        const item = getReq.result as StoredRecording | undefined;
-        if (!item) {
-          resolve();
-          return;
-        }
-        store.put({ ...item, title: nextTitle });
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () =>
-        reject(tx.error ?? new Error('録音名の変更に失敗しました。'));
-    });
-  } finally {
-    db.close();
-  }
-}
-
 export async function deleteRecordingFromFolder(id: string): Promise<void> {
   const db = await openRecordingsDb();
   try {
@@ -157,93 +100,5 @@ export async function clearRecordingFolder(): Promise<void> {
     });
   } finally {
     db.close();
-  }
-}
-
-export function supportsLocalFolderPicker(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof (window as unknown as DirectoryPickerWindow).showDirectoryPicker ===
-      'function'
-  );
-}
-
-export async function loadSavedLocalFolderHandle(): Promise<DirectoryHandleLike | null> {
-  if (!supportsLocalFolderPicker()) return null;
-  try {
-    const db = await openRecordingsDb();
-    try {
-      return await new Promise<DirectoryHandleLike | null>((resolve) => {
-        const tx = db.transaction(META_STORE, 'readonly');
-        const req = tx.objectStore(META_STORE).get(LOCAL_FOLDER_KEY);
-        req.onsuccess = () =>
-          resolve((req.result as DirectoryHandleLike | undefined) ?? null);
-        req.onerror = () => resolve(null);
-      });
-    } finally {
-      db.close();
-    }
-  } catch {
-    return null;
-  }
-}
-
-export async function pickAndSaveLocalFolder(): Promise<DirectoryHandleLike | null> {
-  const picker = (window as unknown as DirectoryPickerWindow)
-    .showDirectoryPicker;
-  if (typeof picker !== 'function') return null;
-
-  const handle = await picker({ mode: 'readwrite' });
-  const db = await openRecordingsDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(META_STORE, 'readwrite');
-      tx.objectStore(META_STORE).put(handle, LOCAL_FOLDER_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-  return handle;
-}
-
-export async function clearSavedLocalFolder(): Promise<void> {
-  const db = await openRecordingsDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(META_STORE, 'readwrite');
-      tx.objectStore(META_STORE).delete(LOCAL_FOLDER_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-
-export async function writeMp3ToLocalFolder(
-  handle: DirectoryHandleLike,
-  fileNameBase: string,
-  mp3Blob: Blob
-): Promise<boolean> {
-  try {
-    if (handle.queryPermission) {
-      const status = await handle.queryPermission({ mode: 'readwrite' });
-      if (status !== 'granted') {
-        if (!handle.requestPermission) return false;
-        const requested = await handle.requestPermission({ mode: 'readwrite' });
-        if (requested !== 'granted') return false;
-      }
-    }
-    const fileHandle = await handle.getFileHandle(`${fileNameBase}.mp3`, {
-      create: true,
-    });
-    const writable = await fileHandle.createWritable();
-    await writable.write(mp3Blob);
-    await writable.close();
-    return true;
-  } catch {
-    return false;
   }
 }

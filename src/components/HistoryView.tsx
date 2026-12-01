@@ -15,13 +15,11 @@ interface HistoryViewProps {
 
 interface HistoryReportSheetProps {
   reportHistory: HistoryEntry[];
-  enableScoreRecording: boolean;
   todayLabel: string;
 }
 
 function HistoryReportSheet({
   reportHistory,
-  enableScoreRecording,
   todayLabel,
 }: HistoryReportSheetProps) {
   return (
@@ -32,7 +30,7 @@ function HistoryReportSheet({
             UtaPick
           </p>
           <h2 className="mt-0.5 text-lg font-bold sm:text-2xl">
-            カラオケ歌唱・点数記録
+            カラオケ点数記録（点数順）
           </h2>
         </div>
         <div className="shrink-0 text-right">
@@ -45,27 +43,27 @@ function HistoryReportSheet({
         </div>
       </div>
 
-      {/* 曲一覧テーブル（点数順） */}
-      <table className="mt-4 w-full border-collapse text-xs sm:text-sm">
-        <thead>
-          <tr className="border-b border-[#111111] text-left text-[11px] text-[#555555] sm:text-xs">
-            <th className="py-2 pr-2 font-semibold sm:pr-3">曲名</th>
-            <th className="py-2 pr-2 font-semibold sm:pr-3">アーティスト</th>
-            <th className="w-11 whitespace-nowrap py-2 pr-2 font-semibold sm:w-16 sm:pr-3">
-              時刻
-            </th>
-            {enableScoreRecording && (
+      {/* 曲一覧テーブル（採点済みのみ・点数順） */}
+      {reportHistory.length === 0 ? (
+        <p className="py-10 text-center text-sm text-[#666666]">
+          点数が記録された曲がありません
+        </p>
+      ) : (
+        <table className="mt-4 w-full border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr className="border-b border-[#111111] text-left text-[11px] text-[#555555] sm:text-xs">
+              <th className="py-2 pr-2 font-semibold sm:pr-3">曲名</th>
+              <th className="py-2 pr-2 font-semibold sm:pr-3">アーティスト</th>
+              <th className="w-11 whitespace-nowrap py-2 pr-2 font-semibold sm:w-16 sm:pr-3">
+                時刻
+              </th>
               <th className="w-16 whitespace-nowrap py-2 text-right font-semibold sm:w-24">
                 点数
               </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {reportHistory.map((entry) => {
-            const hasScore =
-              entry.score !== null && entry.score !== undefined;
-            return (
+            </tr>
+          </thead>
+          <tbody>
+            {reportHistory.map((entry) => (
               <tr
                 key={`report-${entry.entryId}`}
                 className="border-b border-[#E5E5E5] align-top"
@@ -79,16 +77,14 @@ function HistoryReportSheet({
                 <td className="whitespace-nowrap py-2.5 pr-2 tabular-nums text-[#555555] sm:pr-3">
                   {formatTimeHHMM(entry.sungAt)}
                 </td>
-                {enableScoreRecording && (
-                  <td className="whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
-                    {hasScore ? `${entry.score}点` : '—'}
-                  </td>
-                )}
+                <td className="whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
+                  {entry.score}点
+                </td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -111,25 +107,18 @@ export function HistoryView({
     );
   }, [history]);
 
-  // PDF・プレビュー用は点数が高い順（未入力は後ろ・同点は歌唱順）
+  // PDF・プレビュー用は点数が記録されている曲のみを点数が高い順に表示
   const reportHistory = useMemo(() => {
-    return [...sortedHistory].sort((a, b) => {
-      const aScore =
-        typeof a.score === 'number' && Number.isFinite(a.score)
-          ? a.score
-          : null;
-      const bScore =
-        typeof b.score === 'number' && Number.isFinite(b.score)
-          ? b.score
-          : null;
-      if (aScore !== null && bScore !== null) {
-        if (bScore !== aScore) return bScore - aScore;
+    return sortedHistory
+      .filter(
+        (entry) =>
+          typeof entry.score === 'number' && Number.isFinite(entry.score)
+      )
+      .sort((a, b) => {
+        const diff = (b.score as number) - (a.score as number);
+        if (diff !== 0) return diff;
         return new Date(a.sungAt).getTime() - new Date(b.sungAt).getTime();
-      }
-      if (aScore !== null) return -1;
-      if (bScore !== null) return 1;
-      return new Date(a.sungAt).getTime() - new Date(b.sungAt).getTime();
-    });
+      });
   }, [sortedHistory]);
 
   // 履歴が空になったらプレビューも閉じる
@@ -343,7 +332,8 @@ export function HistoryView({
               <button
                 type="button"
                 onClick={handlePrintPdf}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#121212] transition-colors hover:bg-neutral-200"
+                disabled={reportHistory.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#121212] transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:bg-[#242424] disabled:text-[#737373]"
               >
                 <FileDown className="h-3.5 w-3.5" />
                 PDFで保存
@@ -356,7 +346,6 @@ export function HistoryView({
             <div className="mx-auto max-w-[540px] rounded-2xl bg-white p-5 shadow-xl sm:p-7">
               <HistoryReportSheet
                 reportHistory={reportHistory}
-                enableScoreRecording={enableScoreRecording}
                 todayLabel={todayLabel}
               />
             </div>
@@ -368,7 +357,6 @@ export function HistoryView({
       <div className="hidden print:block">
         <HistoryReportSheet
           reportHistory={reportHistory}
-          enableScoreRecording={enableScoreRecording}
           todayLabel={todayLabel}
         />
       </div>

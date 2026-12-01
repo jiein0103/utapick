@@ -10,13 +10,8 @@ import { TopHeader } from './components/TopHeader';
 import { useAudioRecorder } from './hooks/useAudioRecorder';
 import {
   clearRecordingFolder,
-  clearSavedLocalFolder,
   deleteRecordingFromFolder,
   listRecordings,
-  loadSavedLocalFolderHandle,
-  pickAndSaveLocalFolder,
-  renameRecordingInFolder,
-  type DirectoryHandleLike,
   type StoredRecording,
 } from './utils/recordingStorage';
 import {
@@ -123,8 +118,6 @@ export function App() {
   const [recordings, setRecordings] = useState<StoredRecording[]>([]);
   const [latestRecording, setLatestRecording] =
     useState<StoredRecording | null>(null);
-  const [localFolderHandle, setLocalFolderHandle] =
-    useState<DirectoryHandleLike | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -133,10 +126,6 @@ export function App() {
         setRecordings(items);
       } catch {
         // IndexedDB 非対応環境では空のまま
-      }
-      const handle = await loadSavedLocalFolderHandle();
-      if (handle) {
-        setLocalFolderHandle(handle);
       }
     })();
   }, []);
@@ -160,29 +149,9 @@ export function App() {
     startRecording,
     stopRecording,
   } = useAudioRecorder({
-    localFolderHandle,
     onSaved: handleRecordingSaved,
     onError: handleRecordingError,
   });
-
-  const handleRenameRecording = useCallback(
-    async (id: string, nextTitle: string) => {
-      try {
-        await renameRecordingInFolder(id, nextTitle);
-        setRecordings((prev) =>
-          prev.map((item) =>
-            item.id === id ? { ...item, title: nextTitle } : item
-          )
-        );
-        setLatestRecording((prev) =>
-          prev && prev.id === id ? { ...prev, title: nextTitle } : prev
-        );
-      } catch {
-        notify('error', '録音名の変更に失敗しました。');
-      }
-    },
-    [notify]
-  );
 
   const handleDeleteRecording = useCallback(
     async (id: string) => {
@@ -206,27 +175,6 @@ export function App() {
       notify('error', '録音フォルダの削除に失敗しました。');
     }
   }, [notify]);
-
-  const handlePickLocalFolder = useCallback(async () => {
-    try {
-      const handle = await pickAndSaveLocalFolder();
-      if (handle) {
-        setLocalFolderHandle(handle);
-      }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      notify('error', '保存先フォルダの設定に失敗しました。');
-    }
-  }, [notify]);
-
-  const handleClearLocalFolder = useCallback(async () => {
-    try {
-      await clearSavedLocalFolder();
-      setLocalFolderHandle(null);
-    } catch {
-      // ignore
-    }
-  }, []);
 
   const applyClassifiedBatch = useCallback(
     (classifiedBatch: ClassifiedSongMetadata[]) => {
@@ -621,16 +569,12 @@ export function App() {
               elapsedSec={elapsedSec}
               recordings={recordings}
               latestRecording={latestRecording}
-              localFolderHandle={localFolderHandle}
-              onStartRecording={(customTitle) => {
-                void startRecording(customTitle);
+              onStartRecording={() => {
+                void startRecording(pickedSong?.title);
               }}
               onStopRecording={stopRecording}
-              onRenameRecording={handleRenameRecording}
               onDeleteRecording={handleDeleteRecording}
               onClearRecordings={handleClearRecordings}
-              onPickLocalFolder={handlePickLocalFolder}
-              onClearLocalFolder={handleClearLocalFolder}
             />
           )}
 

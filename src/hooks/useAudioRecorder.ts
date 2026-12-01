@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { encodeBlobToMp3 } from '../utils/mp3Encoder';
 import {
   saveRecordingToFolder,
-  writeMp3ToLocalFolder,
-  type DirectoryHandleLike,
   type StoredRecording,
 } from '../utils/recordingStorage';
 
@@ -67,13 +65,11 @@ export function formatRecordingDuration(seconds: number): string {
 }
 
 interface UseAudioRecorderOptions {
-  localFolderHandle?: DirectoryHandleLike | null;
-  onSaved?: (recording: StoredRecording, savedToLocalFolder: boolean) => void;
+  onSaved?: (recording: StoredRecording) => void;
   onError?: (message: string) => void;
 }
 
 export function useAudioRecorder({
-  localFolderHandle = null,
   onSaved,
   onError,
 }: UseAudioRecorderOptions = {}) {
@@ -88,15 +84,8 @@ export function useAudioRecorder({
   const startedAtRef = useRef<number>(0);
   const suggestedBaseNameRef = useRef<string>('');
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
-  const localFolderHandleRef = useRef<DirectoryHandleLike | null>(
-    localFolderHandle
-  );
   const onSavedRef = useRef(onSaved);
   const onErrorRef = useRef(onError);
-
-  useEffect(() => {
-    localFolderHandleRef.current = localFolderHandle;
-  }, [localFolderHandle]);
 
   useEffect(() => {
     onSavedRef.current = onSaved;
@@ -279,17 +268,7 @@ export function useAudioRecorder({
             };
 
             await saveRecordingToFolder(stored);
-
-            let savedToLocalFolder = false;
-            if (localFolderHandleRef.current) {
-              savedToLocalFolder = await writeMp3ToLocalFolder(
-                localFolderHandleRef.current,
-                stored.title,
-                mp3Blob
-              );
-            }
-
-            onSavedRef.current?.(stored, savedToLocalFolder);
+            onSavedRef.current?.(stored);
           } catch (err) {
             const msg =
               err instanceof Error
