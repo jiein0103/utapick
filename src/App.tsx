@@ -555,6 +555,12 @@ export function App() {
               onUnmarkSung={handleUnmarkSung}
               enableScoreRecording={settings.enableScoreRecording}
               onUpdateScore={handleUpdateHistoryScore}
+              isRecording={isRecording}
+              isEncoding={isEncoding}
+              onStartRecording={() => {
+                void startRecording(pickedSong?.title);
+              }}
+              onStopRecording={stopRecording}
               onNavigateSettings={() => setActiveTab('settings')}
             />
           )}
