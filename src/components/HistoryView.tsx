@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Clock, FileDown, Music2, Trash2, X } from 'lucide-react';
 import type { HistoryEntry } from '../types';
 import { formatDateFileStamp, formatTimeHHMM } from '../utils/format';
@@ -13,6 +13,119 @@ interface HistoryViewProps {
   onClearHistory: () => void;
 }
 
+interface ScoreStats {
+  count: number;
+  avg: number | null;
+  max: number | null;
+}
+
+interface HistoryReportSheetProps {
+  sortedHistory: HistoryEntry[];
+  enableScoreRecording: boolean;
+  scoreStats: ScoreStats;
+  todayLabel: string;
+}
+
+function HistoryReportSheet({
+  sortedHistory,
+  enableScoreRecording,
+  scoreStats,
+  todayLabel,
+}: HistoryReportSheetProps) {
+  return (
+    <div className="text-[#111111]">
+      <div className="flex items-end justify-between gap-3 border-b-2 border-[#111111] pb-3">
+        <div>
+          <p className="text-[11px] font-semibold tracking-wider text-[#555555]">
+            UtaPick
+          </p>
+          <h2 className="mt-0.5 text-lg font-bold sm:text-2xl">
+            カラオケ歌唱・点数記録
+          </h2>
+        </div>
+        <p className="shrink-0 text-xs tabular-nums text-[#444444] sm:text-sm">
+          {todayLabel}
+        </p>
+      </div>
+
+      {/* 集計サマリー */}
+      <div
+        className={`mt-4 grid gap-2.5 sm:gap-3 ${
+          enableScoreRecording ? 'grid-cols-3' : 'grid-cols-1'
+        }`}
+      >
+        <div className="rounded-lg border border-[#D4D4D4] px-3 py-2 sm:px-3.5 sm:py-2.5">
+          <p className="text-[11px] text-[#666666]">歌唱曲数</p>
+          <p className="mt-0.5 text-base font-bold tabular-nums sm:text-lg">
+            {sortedHistory.length}曲
+          </p>
+        </div>
+        {enableScoreRecording && (
+          <>
+            <div className="rounded-lg border border-[#D4D4D4] px-3 py-2 sm:px-3.5 sm:py-2.5">
+              <p className="text-[11px] text-[#666666]">平均点</p>
+              <p className="mt-0.5 text-base font-bold tabular-nums sm:text-lg">
+                {scoreStats.avg !== null ? `${scoreStats.avg}点` : '—'}
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#D4D4D4] px-3 py-2 sm:px-3.5 sm:py-2.5">
+              <p className="text-[11px] text-[#666666]">最高点</p>
+              <p className="mt-0.5 text-base font-bold tabular-nums sm:text-lg">
+                {scoreStats.max !== null ? `${scoreStats.max}点` : '—'}
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* 曲一覧テーブル */}
+      <table className="mt-5 w-full border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr className="border-b border-[#111111] text-left text-[11px] text-[#555555] sm:text-xs">
+            <th className="py-2 pr-2 font-semibold sm:pr-3">曲名</th>
+            <th className="py-2 pr-2 font-semibold sm:pr-3">アーティスト</th>
+            <th className="w-11 whitespace-nowrap py-2 pr-2 font-semibold sm:w-16 sm:pr-3">
+              時刻
+            </th>
+            {enableScoreRecording && (
+              <th className="w-16 whitespace-nowrap py-2 text-right font-semibold sm:w-24">
+                点数
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {sortedHistory.map((entry) => {
+            const hasScore =
+              entry.score !== null && entry.score !== undefined;
+            return (
+              <tr
+                key={`report-${entry.entryId}`}
+                className="border-b border-[#E5E5E5] align-top"
+              >
+                <td className="break-words py-2.5 pr-2 font-semibold sm:pr-3">
+                  {entry.title}
+                </td>
+                <td className="break-words py-2.5 pr-2 text-[#444444] sm:pr-3">
+                  {entry.artist}
+                </td>
+                <td className="whitespace-nowrap py-2.5 pr-2 tabular-nums text-[#555555] sm:pr-3">
+                  {formatTimeHHMM(entry.sungAt)}
+                </td>
+                {enableScoreRecording && (
+                  <td className="whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
+                    {hasScore ? `${entry.score}点` : '—'}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function HistoryView({
   history,
   enableScoreRecording,
@@ -21,6 +134,7 @@ export function HistoryView({
   onClearHistory,
 }: HistoryViewProps) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [scoringEntry, setScoringEntry] = useState<HistoryEntry | null>(null);
 
   // 常に古い順（歌唱順）で表示
@@ -30,13 +144,13 @@ export function HistoryView({
     );
   }, [history]);
 
-  const scoreStats = useMemo(() => {
+  const scoreStats = useMemo<ScoreStats>(() => {
     const scores = sortedHistory
       .map((item) => item.score)
       .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
 
     if (scores.length === 0) {
-      return { count: 0, avg: null as number | null, max: null as number | null };
+      return { count: 0, avg: null, max: null };
     }
 
     const sum = scores.reduce((acc, v) => acc + v, 0);
@@ -47,7 +161,28 @@ export function HistoryView({
     };
   }, [sortedHistory]);
 
-  const handleExportPdf = () => {
+  // 履歴が空になったらプレビューも閉じる
+  useEffect(() => {
+    if (history.length === 0 && previewOpen) {
+      setPreviewOpen(false);
+    }
+  }, [history.length, previewOpen]);
+
+  // Esc キーでプレビューを閉じる
+  useEffect(() => {
+    if (!previewOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPreviewOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [previewOpen]);
+
+  const handlePrintPdf = () => {
     const previousTitle = document.title;
     document.title = `UtaPick_カラオケ記録_${formatDateFileStamp()}`;
     window.print();
@@ -80,20 +215,21 @@ export function HistoryView({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleExportPdf}
-                className="inline-flex items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#181818] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#242424]"
+                onClick={() => setPreviewOpen(true)}
+                aria-label="記録をプレビュー・PDF保存"
+                title="記録をプレビュー・PDF保存"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-white transition-colors hover:bg-[#242424]"
               >
-                <FileDown className="h-3.5 w-3.5" />
-                PDF保存
+                <FileDown className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(true)}
                 aria-label="履歴をすべてリセット"
-                className="inline-flex items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#181818] px-3 py-1.5 text-xs font-medium text-[#E5534B] hover:border-[#E5534B]/50 hover:bg-[#E5534B]/10"
+                title="履歴をすべてリセット"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-[#E5534B] transition-colors hover:border-[#E5534B]/50 hover:bg-[#E5534B]/10"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                リセット
+                <Trash2 className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -214,80 +350,58 @@ export function HistoryView({
         />
       </div>
 
+      {/* プレビュー画面（スクリーンショット＆PDF保存用） */}
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-[#121212] print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="歌唱・点数記録プレビュー"
+        >
+          {/* 上部バー */}
+          <div className="shrink-0 border-b border-white/[0.08] bg-[#121212]/95 backdrop-blur-md">
+            <div className="mx-auto flex h-[56px] max-w-[540px] items-center justify-between px-4">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="プレビューを閉じる"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-white transition-colors hover:bg-[#242424]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintPdf}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#121212] transition-colors hover:bg-neutral-200"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                PDFで保存
+              </button>
+            </div>
+          </div>
+
+          {/* 白紙レポート（そのままスクショ可能） */}
+          <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-6">
+            <div className="mx-auto max-w-[540px] rounded-2xl bg-white p-5 shadow-xl sm:p-7">
+              <HistoryReportSheet
+                sortedHistory={sortedHistory}
+                enableScoreRecording={enableScoreRecording}
+                scoreStats={scoreStats}
+                todayLabel={todayLabel}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PDF出力・印刷専用レイアウト */}
-      <div className="hidden text-[#111111] print:block">
-        <div className="flex items-end justify-between border-b-2 border-[#111111] pb-3">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-[#555555]">
-              UtaPick
-            </p>
-            <h1 className="mt-0.5 text-2xl font-bold">カラオケ歌唱・点数記録</h1>
-          </div>
-          <p className="text-sm tabular-nums text-[#444444]">{todayLabel}</p>
-        </div>
-
-        {/* 集計サマリー */}
-        <div className="mt-4 grid grid-cols-3 gap-3">
-          <div className="rounded-lg border border-[#D4D4D4] px-3.5 py-2.5">
-            <p className="text-[11px] text-[#666666]">歌唱曲数</p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums">
-              {sortedHistory.length}曲
-            </p>
-          </div>
-          {enableScoreRecording && (
-            <>
-              <div className="rounded-lg border border-[#D4D4D4] px-3.5 py-2.5">
-                <p className="text-[11px] text-[#666666]">平均点</p>
-                <p className="mt-0.5 text-lg font-bold tabular-nums">
-                  {scoreStats.avg !== null ? `${scoreStats.avg}点` : '—'}
-                </p>
-              </div>
-              <div className="rounded-lg border border-[#D4D4D4] px-3.5 py-2.5">
-                <p className="text-[11px] text-[#666666]">最高点</p>
-                <p className="mt-0.5 text-lg font-bold tabular-nums">
-                  {scoreStats.max !== null ? `${scoreStats.max}点` : '—'}
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* 曲一覧テーブル */}
-        <table className="mt-5 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-[#111111] text-left text-xs text-[#555555]">
-              <th className="py-2 pr-3 font-semibold">曲名</th>
-              <th className="py-2 pr-3 font-semibold">アーティスト</th>
-              <th className="w-16 py-2 pr-3 font-semibold">時刻</th>
-              {enableScoreRecording && (
-                <th className="w-24 py-2 text-right font-semibold">点数</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {sortedHistory.map((entry) => {
-              const hasScore =
-                entry.score !== null && entry.score !== undefined;
-              return (
-                <tr
-                  key={`print-${entry.entryId}`}
-                  className="border-b border-[#E5E5E5]"
-                >
-                  <td className="py-2.5 pr-3 font-semibold">{entry.title}</td>
-                  <td className="py-2.5 pr-3 text-[#444444]">{entry.artist}</td>
-                  <td className="py-2.5 pr-3 tabular-nums text-[#555555]">
-                    {formatTimeHHMM(entry.sungAt)}
-                  </td>
-                  {enableScoreRecording && (
-                    <td className="py-2.5 text-right font-semibold tabular-nums">
-                      {hasScore ? `${entry.score}点` : '—'}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="hidden print:block">
+        <HistoryReportSheet
+          sortedHistory={sortedHistory}
+          enableScoreRecording={enableScoreRecording}
+          scoreStats={scoreStats}
+          todayLabel={todayLabel}
+        />
       </div>
     </>
   );

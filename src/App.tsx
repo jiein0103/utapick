@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { HistoryView } from './components/HistoryView';
 import { PickerView } from './components/PickerView';
+import { RecordingSaveModal } from './components/RecordingSaveModal';
 import { SettingsView } from './components/SettingsView';
 import { SongListView } from './components/SongListView';
 import { Toast } from './components/Toast';
 import { TopHeader } from './components/TopHeader';
+import { useAudioRecorder } from './hooks/useAudioRecorder';
 import {
   CURRENT_AI_ANALYSIS_VERSION,
   DEFAULT_GEMINI_MODEL,
@@ -106,6 +108,22 @@ export function App() {
     () => (pickedSongId ? songs.find((s) => s.id === pickedSongId) ?? null : null),
     [pickedSongId, songs]
   );
+
+  const handleRecordingError = useCallback(
+    (message: string) => {
+      notify('error', message);
+    },
+    [notify]
+  );
+
+  const {
+    isRecording,
+    elapsedSec,
+    recordedAudio,
+    startRecording,
+    stopRecording,
+    discardRecording,
+  } = useAudioRecorder({ onError: handleRecordingError });
 
   const applyClassifiedBatch = useCallback(
     (classifiedBatch: ClassifiedSongMetadata[]) => {
@@ -447,7 +465,14 @@ export function App() {
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0B0B] text-white print:min-h-0 print:bg-white print:text-[#111111]">
-      <TopHeader />
+      <TopHeader
+        isRecording={isRecording}
+        elapsedSec={elapsedSec}
+        onStartRecording={() => {
+          void startRecording(pickedSong?.title);
+        }}
+        onStopRecording={stopRecording}
+      />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Mobile-first centered app shell */}
@@ -513,6 +538,10 @@ export function App() {
       </div>
 
       <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <RecordingSaveModal
+        recording={recordedAudio}
+        onDiscard={discardRecording}
+      />
     </div>
   );
 }
