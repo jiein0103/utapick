@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { encodeBlobToMp3 } from '../utils/mp3Encoder';
-import {
-  saveRecordingToFolder,
-  type StoredRecording,
-} from '../utils/recordingStorage';
+import type { StoredRecording } from '../utils/recordingStorage';
 
 const CANDIDATE_MIMES = [
   'audio/webm;codecs=opus',
@@ -65,12 +62,12 @@ export function formatRecordingDuration(seconds: number): string {
 }
 
 interface UseAudioRecorderOptions {
-  onSaved?: (recording: StoredRecording) => void;
+  onRecorded?: (recording: StoredRecording) => void;
   onError?: (message: string) => void;
 }
 
 export function useAudioRecorder({
-  onSaved,
+  onRecorded,
   onError,
 }: UseAudioRecorderOptions = {}) {
   const [isRecording, setIsRecording] = useState(false);
@@ -84,12 +81,12 @@ export function useAudioRecorder({
   const startedAtRef = useRef<number>(0);
   const suggestedBaseNameRef = useRef<string>('');
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
-  const onSavedRef = useRef(onSaved);
+  const onRecordedRef = useRef(onRecorded);
   const onErrorRef = useRef(onError);
 
   useEffect(() => {
-    onSavedRef.current = onSaved;
-  }, [onSaved]);
+    onRecordedRef.current = onRecorded;
+  }, [onRecorded]);
 
   useEffect(() => {
     onErrorRef.current = onError;
@@ -259,7 +256,7 @@ export function useAudioRecorder({
         void (async () => {
           try {
             const mp3Blob = await encodeBlobToMp3(rawBlob);
-            const stored: StoredRecording = {
+            const recorded: StoredRecording = {
               id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               title,
               createdAt: new Date().toISOString(),
@@ -268,13 +265,12 @@ export function useAudioRecorder({
               blob: mp3Blob,
             };
 
-            await saveRecordingToFolder(stored);
-            onSavedRef.current?.(stored);
+            onRecordedRef.current?.(recorded);
           } catch (err) {
             const msg =
               err instanceof Error
                 ? err.message
-                : 'MP3 への変換・保存に失敗しました。';
+                : 'MP3 への変換に失敗しました。';
             onErrorRef.current?.(msg);
           } finally {
             setIsEncoding(false);

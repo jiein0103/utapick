@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
-import { HistoryView } from './components/HistoryView';
+import {
+  HistoryView,
+  type ManualHistoryInput,
+} from './components/HistoryView';
 import { PickerView } from './components/PickerView';
+import { RecordingConfirmModal } from './components/RecordingConfirmModal';
 import { RecordView } from './components/RecordView';
 import { SettingsView } from './components/SettingsView';
 import { SongListView } from './components/SongListView';
@@ -10,9 +14,9 @@ import { TopHeader } from './components/TopHeader';
 import { useAudioRecorder } from './hooks/useAudioRecorder';
 import {
   clearRecordingFolder,
-  deleteRecordingFromFolder,
+  deleteRecordingsFromFolder,
   listRecordings,
-  renameRecordingInFolder,
+  saveRecordingToFolder,
   type StoredRecording,
 } from './utils/recordingStorage';
 import {
@@ -117,6 +121,8 @@ export function App() {
   );
 
   const [recordings, setRecordings] = useState<StoredRecording[]>([]);
+  const [pendingRecording, setPendingRecording] =
+    useState<StoredRecording | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -129,8 +135,8 @@ export function App() {
     })();
   }, []);
 
-  const handleRecordingSaved = useCallback((saved: StoredRecording) => {
-    setRecordings((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
+  const handleRecorded = useCallback((recorded: StoredRecording) => {
+    setPendingRecording(recorded);
   }, []);
 
   const handleRecordingError = useCallback(
@@ -147,31 +153,37 @@ export function App() {
     startRecording,
     stopRecording,
   } = useAudioRecorder({
-    onSaved: handleRecordingSaved,
+    onRecorded: handleRecorded,
     onError: handleRecordingError,
   });
 
-  const handleRenameRecording = useCallback(
-    async (id: string, nextTitle: string) => {
+  const handleSavePendingRecording = useCallback(
+    async (recording: StoredRecording) => {
       try {
-        await renameRecordingInFolder(id, nextTitle);
-        setRecordings((prev) =>
-          prev.map((item) =>
-            item.id === id ? { ...item, title: nextTitle } : item
-          )
-        );
+        await saveRecordingToFolder(recording);
+        setRecordings((prev) => [
+          recording,
+          ...prev.filter((r) => r.id !== recording.id),
+        ]);
+        setPendingRecording(null);
       } catch {
-        notify('error', '録音名の変更に失敗しました。');
+        notify('error', '録音の保存に失敗しました。');
       }
     },
     [notify]
   );
 
-  const handleDeleteRecording = useCallback(
-    async (id: string) => {
+  const handleDiscardPendingRecording = useCallback(() => {
+    setPendingRecording(null);
+  }, []);
+
+  const handleDeleteRecordings = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return;
       try {
-        await deleteRecordingFromFolder(id);
-        setRecordings((prev) => prev.filter((item) => item.id !== id));
+        await deleteRecordingsFromFolder(ids);
+        const idSet = new Set(ids);
+        setRecordings((prev) => prev.filter((item) => !idSet.has(item.id)));
       } catch {
         notify('error', '録音の削除に失敗しました。');
       }
@@ -446,6 +458,20 @@ export function App() {
     []
   );
 
+  const handleAddManualHistory = useCallback((input: ManualHistoryInput) => {
+    const manualId = `manual-hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const entry: HistoryEntry = {
+      entryId: manualId,
+      songId: manualId,
+      title: input.title,
+      artist: input.artist,
+      thumbnailUrl: '',
+      sungAt: new Date().toISOString(),
+      score: input.score,
+    };
+    setHistory((prev) => [...prev, entry]);
+  }, []);
+
   const handleDeleteHistoryEntry = useCallback((entryId: string) => {
     setHistory((prev) => prev.filter((item) => item.entryId !== entryId));
   }, []);
@@ -577,7 +603,7 @@ export function App() {
             <HistoryView
               history={history}
               enableScoreRecording={settings.enableScoreRecording}
-              onUpdateScore={handleUpdateHistoryScore}
+              onAddManualHistory={handleAddManualHistory}
               onDeleteEntry={handleDeleteHistoryEntry}
               onClearHistory={handleClearHistory}
             />
@@ -594,8 +620,7 @@ export function App() {
                 void startRecording(customTitle);
               }}
               onStopRecording={stopRecording}
-              onRenameRecording={handleRenameRecording}
-              onDeleteRecording={handleDeleteRecording}
+              onDeleteRecordings={handleDeleteRecordings}
               onClearRecordings={handleClearRecordings}
             />
           )}
@@ -626,6 +651,11 @@ export function App() {
       </div>
 
       <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <RecordingConfirmModal
+        recording={pendingRecording}
+        onSave={handleSavePendingRecording}
+        onDiscard={handleDiscardPendingRecording}
+      />
     </div>
   );
 }

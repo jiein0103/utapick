@@ -297,7 +297,7 @@ export function PickerView({
           歌った
         </button>
 
-        {/* 点数記録 */}
+        {/* 点数記録（記録後は記録した点数を表示） */}
         {enableScoreRecording && (
           <button
             type="button"
@@ -308,13 +308,15 @@ export function PickerView({
             }
             disabled={!pickedSong}
             onClick={handleOpenScoreModal}
-            className={`flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
+            className={`flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
               hasPickedScore
                 ? 'border-white bg-white text-[#121212]'
                 : 'border-[#2E2E2E] bg-[#181818] text-[#A7A7A7] hover:border-[#404040] hover:bg-[#242424] hover:text-white'
             }`}
           >
-            点数記録
+            {hasPickedScore && latestPickedHistoryEntry
+              ? `${latestPickedHistoryEntry.score}点`
+              : '点数記録'}
           </button>
         )}
 
@@ -323,16 +325,16 @@ export function PickerView({
           type="button"
           aria-label={
             isRecording
-              ? '録音を停止してMP3保存'
+              ? '録音を停止'
               : isEncoding
-                ? 'MP3変換中'
+                ? '処理中'
                 : '録音を開始'
           }
           title={
             isRecording
-              ? '録音を停止してMP3保存'
+              ? '録音を停止'
               : isEncoding
-                ? 'MP3変換中'
+                ? '処理中'
                 : '録音を開始'
           }
           disabled={isEncoding}

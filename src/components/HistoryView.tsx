@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Clock, FileDown, Music2, Trash2, X } from 'lucide-react';
+import { Clock, FileDown, Music2, Plus, Trash2, X } from 'lucide-react';
 import type { HistoryEntry } from '../types';
 import { formatDateFileStamp, formatTimeHHMM } from '../utils/format';
 import { ConfirmModal } from './ConfirmModal';
-import { ScoreInputModal } from './ScoreInputModal';
+
+export interface ManualHistoryInput {
+  title: string;
+  artist: string;
+  score: number | null;
+}
 
 interface HistoryViewProps {
   history: HistoryEntry[];
   enableScoreRecording: boolean;
-  onUpdateScore: (entryId: string, score: number | null) => void;
+  onAddManualHistory: (input: ManualHistoryInput) => void;
   onDeleteEntry: (entryId: string) => void;
   onClearHistory: () => void;
 }
@@ -72,9 +77,11 @@ function HistoryReportSheet({
                   <p className="text-sm font-bold leading-snug text-[#111111]">
                     {entry.title}
                   </p>
-                  <p className="mt-0.5 text-xs leading-snug text-[#555555]">
-                    {entry.artist}
-                  </p>
+                  {entry.artist && (
+                    <p className="mt-0.5 text-xs leading-snug text-[#555555]">
+                      {entry.artist}
+                    </p>
+                  )}
                 </div>
 
                 <div className="shrink-0 text-right">
@@ -94,27 +101,204 @@ function HistoryReportSheet({
   );
 }
 
+interface ManualHistoryModalProps {
+  isOpen: boolean;
+  enableScoreRecording: boolean;
+  onClose: () => void;
+  onAdd: (input: ManualHistoryInput) => void;
+}
+
+function ManualHistoryModal({
+  isOpen,
+  enableScoreRecording,
+  onClose,
+  onAdd,
+}: ManualHistoryModalProps) {
+  const [title, setTitle] = useState('');
+  const [artist, setArtist] = useState('');
+  const [scoreText, setScoreText] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setTitle('');
+    setArtist('');
+    setScoreText('');
+    setError('');
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setError('曲名を入力してください。');
+      return;
+    }
+
+    let parsedScore: number | null = null;
+    if (enableScoreRecording && scoreText.trim() !== '') {
+      const num = Number(scoreText.trim());
+      if (!Number.isFinite(num) || num < 0 || num > 100) {
+        setError('点数は 0〜100 の数値で入力してください。');
+        return;
+      }
+      parsedScore = Math.round(num * 1000) / 1000;
+    }
+
+    onAdd({
+      title: trimmedTitle,
+      artist: artist.trim(),
+      score: parsedScore,
+    });
+    onClose();
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="manual-history-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:hidden"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[380px] rounded-2xl border border-[#2E2E2E] bg-[#181818] p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2
+            id="manual-history-modal-title"
+            className="text-base font-semibold text-white"
+          >
+            履歴に曲を追加
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="閉じる"
+            className="rounded-full p-1 text-[#A7A7A7] hover:bg-[#242424] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+          {error && (
+            <div className="rounded-xl border border-[#E5534B]/50 bg-[#E5534B]/10 px-3 py-2 text-xs text-[#E5534B]">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="manual-history-title"
+              className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
+            >
+              曲名
+            </label>
+            <input
+              id="manual-history-title"
+              type="text"
+              autoFocus
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (error) setError('');
+              }}
+              className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3.5 py-2.5 text-sm text-white focus:border-white/40 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="manual-history-artist"
+              className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
+            >
+              アーティスト（任意）
+            </label>
+            <input
+              id="manual-history-artist"
+              type="text"
+              value={artist}
+              onChange={(e) => setArtist(e.target.value)}
+              className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3.5 py-2.5 text-sm text-white focus:border-white/40 focus:outline-none"
+            />
+          </div>
+
+          {enableScoreRecording && (
+            <div>
+              <label
+                htmlFor="manual-history-score"
+                className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
+              >
+                採点結果（任意）
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="manual-history-score"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.001"
+                  min={0}
+                  max={100}
+                  value={scoreText}
+                  onChange={(e) => {
+                    setScoreText(e.target.value);
+                    if (error) setError('');
+                  }}
+                  className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3.5 py-2.5 text-base font-semibold tabular-nums text-white [appearance:textfield] focus:border-white/40 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <span className="shrink-0 text-sm font-medium text-[#A7A7A7]">
+                  点
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-1.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-[#2E2E2E] bg-[#242424] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E2E2E]"
+            >
+              キャンセル
+            </button>
+            <button
+              type="submit"
+              className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#121212] hover:bg-neutral-200"
+            >
+              追加
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function HistoryView({
   history,
   enableScoreRecording,
-  onUpdateScore,
+  onAddManualHistory,
   onDeleteEntry,
   onClearHistory,
 }: HistoryViewProps) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [scoringEntry, setScoringEntry] = useState<HistoryEntry | null>(null);
+  const [manualAddOpen, setManualAddOpen] = useState(false);
 
-  // 画面表示は常に古い順（歌唱順）
+  // 画面表示は常に新しい順（直近に歌った曲が上）
   const sortedHistory = useMemo(() => {
     return [...history].sort(
-      (a, b) => new Date(a.sungAt).getTime() - new Date(b.sungAt).getTime()
+      (a, b) => new Date(b.sungAt).getTime() - new Date(a.sungAt).getTime()
     );
   }, [history]);
 
   // PDF・プレビュー用は点数が記録されている曲のみを点数が高い順に表示
   const reportHistory = useMemo(() => {
-    return sortedHistory
+    return [...history]
       .filter(
         (entry) =>
           typeof entry.score === 'number' && Number.isFinite(entry.score)
@@ -122,9 +306,9 @@ export function HistoryView({
       .sort((a, b) => {
         const diff = (b.score as number) - (a.score as number);
         if (diff !== 0) return diff;
-        return new Date(a.sungAt).getTime() - new Date(b.sungAt).getTime();
+        return new Date(b.sungAt).getTime() - new Date(a.sungAt).getTime();
       });
-  }, [sortedHistory]);
+  }, [history]);
 
   // 履歴が空になったらプレビューも閉じる
   useEffect(() => {
@@ -176,28 +360,42 @@ export function HistoryView({
               {history.length}曲
             </span>
           </div>
-          {history.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPreviewOpen(true)}
-                aria-label="記録をプレビュー・PDF保存"
-                title="記録をプレビュー・PDF保存"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-white transition-colors hover:bg-[#242424]"
-              >
-                <FileDown className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmResetOpen(true)}
-                aria-label="履歴をすべてリセット"
-                title="履歴をすべてリセット"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-[#E5534B] transition-colors hover:border-[#E5534B]/50 hover:bg-[#E5534B]/10"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          )}
+
+          <div className="flex items-center gap-1.5">
+            {/* プレイリストにない曲を追加（PDFボタンの左） */}
+            <button
+              type="button"
+              onClick={() => setManualAddOpen(true)}
+              aria-label="履歴に曲を手動追加"
+              title="履歴に曲を手動追加"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-white transition-colors hover:bg-[#242424]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+
+            {history.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  aria-label="記録をプレビュー・PDF保存"
+                  title="記録をプレビュー・PDF保存"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-white transition-colors hover:bg-[#242424]"
+                >
+                  <FileDown className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetOpen(true)}
+                  aria-label="履歴をすべてリセット"
+                  title="履歴をすべてリセット"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#181818] text-[#E5534B] transition-colors hover:border-[#E5534B]/50 hover:bg-[#E5534B]/10"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
         </header>
 
         {/* History List */}
@@ -240,7 +438,9 @@ export function HistoryView({
                       {entry.title}
                     </p>
                     <div className="mt-0.5 flex items-center gap-2 text-xs text-[#A7A7A7]">
-                      <span className="truncate">{entry.artist}</span>
+                      {entry.artist && (
+                        <span className="truncate">{entry.artist}</span>
+                      )}
                       <span className="inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-[#737373]">
                         <Clock className="h-3 w-3" />
                         {formatTimeHHMM(entry.sungAt)}
@@ -248,35 +448,12 @@ export function HistoryView({
                     </div>
                   </div>
 
-                  {/* Score pill (when score recording is ON) */}
-                  {enableScoreRecording &&
-                    (hasScore ? (
-                      <div className="inline-flex shrink-0 items-center rounded-full border border-white/30 bg-[#242424]">
-                        <button
-                          type="button"
-                          onClick={() => setScoringEntry(entry)}
-                          className="py-1.5 pl-3 pr-1.5 text-xs font-semibold tabular-nums text-white hover:text-neutral-200"
-                        >
-                          {entry.score}点
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateScore(entry.entryId, null)}
-                          aria-label={`${entry.title} の点数を消す`}
-                          className="mr-1 rounded-full p-1 text-[#A7A7A7] transition-colors hover:bg-[#2E2E2E] hover:text-white"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setScoringEntry(entry)}
-                        className="shrink-0 rounded-full border border-[#2E2E2E] bg-[#242424] px-3 py-1.5 text-xs font-semibold text-[#A7A7A7] transition-colors hover:text-white"
-                      >
-                        + 点数
-                      </button>
-                    ))}
+                  {/* Score display only (read-only) */}
+                  {enableScoreRecording && hasScore && (
+                    <span className="shrink-0 rounded-full border border-white/20 bg-[#242424] px-3 py-1.5 text-xs font-semibold tabular-nums text-white">
+                      {entry.score}点
+                    </span>
+                  )}
 
                   {/* Delete single item */}
                   <button
@@ -293,13 +470,11 @@ export function HistoryView({
           </ul>
         )}
 
-        <ScoreInputModal
-          entry={scoringEntry}
-          onClose={() => setScoringEntry(null)}
-          onSave={(entryId, score) => {
-            onUpdateScore(entryId, score);
-            setScoringEntry(null);
-          }}
+        <ManualHistoryModal
+          isOpen={manualAddOpen}
+          enableScoreRecording={enableScoreRecording}
+          onClose={() => setManualAddOpen(false)}
+          onAdd={onAddManualHistory}
         />
 
         <ConfirmModal
