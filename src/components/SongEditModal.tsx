@@ -4,6 +4,7 @@ import { GENRES, TEMPOS } from '../constants/karaoke';
 import type { Genre, Song, Tempo } from '../types';
 import { CHEST_HIGH_OPTIONS, FALSETTO_HIGH_OPTIONS } from '../utils/pitch';
 import { normalizeReading } from '../utils/search';
+import { PitchKeyboard } from './PitchKeyboard';
 
 interface SongEditModalProps {
   song: Song | null;
@@ -312,50 +313,59 @@ export function SongEditModal({
             />
           </div>
 
-          {/* Chest High & Falsetto High */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label
-                htmlFor="edit-song-chest-high"
-                className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
-              >
-                地声最高音
-              </label>
-              <select
-                id="edit-song-chest-high"
-                value={chestHigh}
-                onChange={(e) => setChestHigh(e.target.value)}
-                className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3 py-2 text-sm text-white focus:border-white/40 focus:outline-none"
-              >
-                <option value="">未設定</option>
-                {CHEST_HIGH_OPTIONS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+          {/* Chest High & Falsetto High + Live Keyboard Preview */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label
+                  htmlFor="edit-song-chest-high"
+                  className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
+                >
+                  地声最高音
+                </label>
+                <select
+                  id="edit-song-chest-high"
+                  value={chestHigh}
+                  onChange={(e) => setChestHigh(e.target.value)}
+                  className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3 py-2 text-sm text-white focus:border-white/40 focus:outline-none"
+                >
+                  <option value="">未設定</option>
+                  {CHEST_HIGH_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-song-falsetto-high"
+                  className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
+                >
+                  裏声最高音
+                </label>
+                <select
+                  id="edit-song-falsetto-high"
+                  value={falsettoHigh}
+                  onChange={(e) => setFalsettoHigh(e.target.value)}
+                  className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3 py-2 text-sm text-white focus:border-white/40 focus:outline-none"
+                >
+                  <option value="">なし / 未設定</option>
+                  {FALSETTO_HIGH_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="edit-song-falsetto-high"
-                className="mb-1.5 block text-xs font-medium text-[#A7A7A7]"
-              >
-                裏声最高音
-              </label>
-              <select
-                id="edit-song-falsetto-high"
-                value={falsettoHigh}
-                onChange={(e) => setFalsettoHigh(e.target.value)}
-                className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3 py-2 text-sm text-white focus:border-white/40 focus:outline-none"
-              >
-                <option value="">なし / 未設定</option>
-                {FALSETTO_HIGH_OPTIONS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+            <div className="rounded-xl border border-[#2E2E2E] bg-[#121212] p-3">
+              <PitchKeyboard
+                chestHigh={chestHigh || null}
+                falsettoHigh={falsettoHigh || null}
+              />
             </div>
           </div>
 

@@ -14,6 +14,7 @@ import {
   countActivePickerFilters,
   filterSongsForPicker,
 } from '../utils/filters';
+import { PitchKeyboard } from './PitchKeyboard';
 import { ScoreInputModal } from './ScoreInputModal';
 import { SongFilterAccordion } from './SongFilterAccordion';
 
@@ -124,18 +125,19 @@ export function PickerView({
   }
 
   return (
-    <div className="flex flex-1 flex-col justify-start gap-4 px-4 pb-6 pt-5">
-      {/* 1. 選んだ曲（高さ固定で連続抽選時にボタン位置が動かないカード） */}
+    <div className="flex flex-1 flex-col justify-start gap-3.5 px-4 pb-6 pt-4">
+      {/* 1. 選んだ曲（高さ固定：タグ全表示＋鍵盤音域表示） */}
       <section aria-label="選んだ曲">
         {pickedSong ? (
-          <article className="flex h-[252px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[276px] sm:p-5">
-            <div className="flex h-[124px] items-stretch justify-between gap-3.5 sm:h-[144px] sm:gap-4">
+          <article className="flex h-[330px] flex-col justify-between rounded-2xl border border-[#2E2E2E] bg-[#181818] p-4 sm:h-[364px] sm:p-5">
+            {/* Top: Title, Artist, History/Score + Large Square Thumbnail */}
+            <div className="flex h-[112px] items-stretch justify-between gap-3.5 sm:h-[132px] sm:gap-4">
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="line-clamp-2 break-words text-lg font-bold leading-snug tracking-tight text-white sm:text-2xl">
                     {pickedSong.title}
                   </h2>
-                  <p className="mt-1 truncate text-sm font-medium text-[#A7A7A7] sm:text-base">
+                  <p className="mt-0.5 truncate text-sm font-medium text-[#A7A7A7] sm:text-base">
                     {pickedSong.artist}
                   </p>
                 </div>
@@ -219,57 +221,54 @@ export function PickerView({
                 <img
                   src={pickedSong.thumbnailUrl}
                   alt={pickedSong.title}
-                  className="h-[124px] w-[124px] shrink-0 self-center rounded-xl border border-[#2E2E2E] bg-[#242424] object-cover sm:h-[144px] sm:w-[144px]"
+                  className="h-[112px] w-[112px] shrink-0 self-center rounded-xl border border-[#2E2E2E] bg-[#242424] object-cover sm:h-[132px] sm:w-[132px]"
                 />
               ) : (
-                <div className="flex h-[124px] w-[124px] shrink-0 self-center items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-[#737373] sm:h-[144px] sm:w-[144px]">
-                  <Music2 className="h-10 w-10" />
+                <div className="flex h-[112px] w-[112px] shrink-0 self-center items-center justify-center rounded-xl border border-[#2E2E2E] bg-[#242424] text-[#737373] sm:h-[132px] sm:w-[132px]">
+                  <Music2 className="h-9 w-9" />
                 </div>
               )}
             </div>
 
-            {/* Bottom row: Fixed-height Metadata Tags area */}
-            <div className="mt-3.5 h-[72px] overflow-y-auto border-t border-white/[0.06] pt-3 sm:h-[74px]">
-              <div className="flex flex-wrap content-start gap-1.5">
-                {pickedSong.genres.map((genre) => (
-                  <span
-                    key={genre}
-                    className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] font-medium text-white sm:px-3 sm:py-1 sm:text-xs"
-                  >
-                    {genre}
-                  </span>
-                ))}
-                {pickedSong.tempo && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
-                    <Gauge className="h-3 w-3" />
-                    {pickedSong.tempo}
-                  </span>
-                )}
-                {pickedSong.estimatedBpm !== null && (
-                  <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
-                    BPM {pickedSong.estimatedBpm}
-                  </span>
-                )}
-                {pickedSong.chestHigh && (
-                  <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
-                    地声 {pickedSong.chestHigh}
-                  </span>
-                )}
-                {pickedSong.falsettoHigh && (
-                  <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
-                    裏声 {pickedSong.falsettoHigh}
-                  </span>
-                )}
-                {!pickedSong.isClassified && (
-                  <span className="rounded-full border border-[#2E2E2E] bg-[#121212] px-2.5 py-0.5 text-[11px] text-[#737373] sm:px-3 sm:py-1 sm:text-xs">
-                    未分類
-                  </span>
-                )}
-              </div>
+            {/* Middle: Tags (all visible without scrolling) */}
+            <div className="mt-3 flex min-h-[54px] flex-wrap content-start gap-1.5 border-t border-white/[0.06] pt-2.5">
+              {pickedSong.genres.map((genre) => (
+                <span
+                  key={genre}
+                  className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] font-medium text-white sm:px-3 sm:py-1 sm:text-xs"
+                >
+                  {genre}
+                </span>
+              ))}
+              {pickedSong.tempo && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
+                  <Gauge className="h-3 w-3" />
+                  {pickedSong.tempo}
+                </span>
+              )}
+              {pickedSong.estimatedBpm !== null && (
+                <span className="rounded-full border border-[#2E2E2E] bg-[#242424] px-2.5 py-0.5 text-[11px] tabular-nums text-[#A7A7A7] sm:px-3 sm:py-1 sm:text-xs">
+                  BPM {pickedSong.estimatedBpm}
+                </span>
+              )}
+              {!pickedSong.isClassified && (
+                <span className="rounded-full border border-[#2E2E2E] bg-[#121212] px-2.5 py-0.5 text-[11px] text-[#737373] sm:px-3 sm:py-1 sm:text-xs">
+                  未分類
+                </span>
+              )}
+            </div>
+
+            {/* Bottom: Piano Keyboard Vocal Range */}
+            <div className="mt-2.5 border-t border-white/[0.06] pt-2.5">
+              <PitchKeyboard
+                chestHigh={pickedSong.chestHigh}
+                falsettoHigh={pickedSong.falsettoHigh}
+                compact
+              />
             </div>
           </article>
         ) : (
-          <div className="flex h-[252px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[276px]">
+          <div className="flex h-[330px] flex-col items-center justify-center rounded-2xl border border-[#2E2E2E] bg-[#181818] px-5 py-8 text-center sm:h-[364px]">
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#2E2E2E] bg-[#242424] text-[#A7A7A7]">
               <Shuffle className="h-6 w-6" />
             </div>
