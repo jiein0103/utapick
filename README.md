@@ -23,7 +23,9 @@ npm run dev
 npm run build
 ```
 
-## GitHub Pages 公開
+## GitHub Pages 公開・スマホアプリ化（PWA）
 
 `main` ブランチへプッシュすると `.github/workflows/deploy.yml` により自動ビルド・デプロイされます。
 GitHub リポジトリの **Settings > Pages > Build and deployment > Source** を **GitHub Actions** に設定してください。
+
+公開 URL をスマートフォンのブラウザで開き、「ホーム画面に追加」（または「アプリをインストール」）を実行すると、アプリアイコン付きで全画面アプリとして利用でき、オフライン時でもキャッシュから起動できます。
