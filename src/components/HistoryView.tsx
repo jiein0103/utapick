@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Clock, FileDown, Music2, Plus, Trash2, X } from 'lucide-react';
 import type { HistoryEntry } from '../types';
 import { formatDateFileStamp, formatTimeHHMM } from '../utils/format';
+import {
+  formatFiveDigitScorePreview,
+  parseScoreInput,
+} from '../utils/score';
 import { ConfirmModal } from './ConfirmModal';
 
 export interface ManualHistoryInput {
@@ -124,6 +128,8 @@ function ManualHistoryModal({
 
   if (!isOpen) return null;
 
+  const autoDecimalPreview = formatFiveDigitScorePreview(scoreText);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedTitle = title.trim();
@@ -133,13 +139,13 @@ function ManualHistoryModal({
     }
 
     let parsedScore: number | null = null;
-    if (enableScoreRecording && scoreText.trim() !== '') {
-      const num = Number(scoreText.trim());
-      if (!Number.isFinite(num) || num < 0 || num > 100) {
-        setError('点数は 0〜100 の数値で入力してください。');
+    if (enableScoreRecording) {
+      const parsed = parseScoreInput(scoreText);
+      if (!parsed.ok) {
+        setError(parsed.error ?? '点数の入力形式を確認してください。');
         return;
       }
-      parsedScore = Math.round(num * 1000) / 1000;
+      parsedScore = parsed.value;
     }
 
     onAdd({
@@ -233,22 +239,26 @@ function ManualHistoryModal({
               <div className="flex items-center gap-2">
                 <input
                   id="manual-history-score"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.001"
-                  min={0}
-                  max={100}
+                  autoComplete="off"
+                  placeholder="例: 89.764 / 89764"
                   value={scoreText}
                   onChange={(e) => {
                     setScoreText(e.target.value);
                     if (error) setError('');
                   }}
-                  className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3.5 py-2.5 text-base font-semibold tabular-nums text-white [appearance:textfield] focus:border-white/40 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="w-full rounded-xl border border-[#2E2E2E] bg-[#242424] px-3.5 py-2.5 text-base font-semibold tabular-nums text-white placeholder:text-xs placeholder:font-normal placeholder:text-[#737373] focus:border-white/40 focus:outline-none"
                 />
                 <span className="shrink-0 text-sm font-medium text-[#A7A7A7]">
                   点
                 </span>
               </div>
+              {autoDecimalPreview && (
+                <p className="mt-1.5 text-xs tabular-nums text-[#1DB954]">
+                  → {autoDecimalPreview}点 として登録されます
+                </p>
+              )}
             </div>
           )}
 
