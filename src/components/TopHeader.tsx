@@ -19,8 +19,8 @@ export function TopHeader({
   };
 
   return (
-    <header className="fixed left-0 right-0 top-0 z-30 h-[58px] border-b border-white/[0.06] bg-[#121212]/80 backdrop-blur-md print:hidden">
-      <div className="mx-auto flex h-full max-w-[540px] items-center justify-between gap-2 px-4">
+    <header className="fixed left-0 right-0 top-0 z-30 border-b border-white/[0.06] bg-[#121212]/80 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md print:hidden">
+      <div className="mx-auto flex h-[58px] max-w-[540px] items-center justify-between gap-2 px-4">
         <button
           type="button"
           onClick={handleScrollToTop}
