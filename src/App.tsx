@@ -567,7 +567,7 @@ export function App() {
       <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Mobile-first centered app shell */}
-      <div className="mx-auto flex min-h-[100dvh] max-w-[540px] flex-col bg-[#121212] pb-[72px] pt-[58px] sm:border-x sm:border-[#2E2E2E] print:min-h-0 print:max-w-none print:border-0 print:bg-white print:p-0">
+      <div className="mx-auto flex min-h-[100dvh] max-w-[540px] flex-col bg-[#121212] pb-[calc(72px+env(safe-area-inset-bottom,0px))] pt-[calc(58px+env(safe-area-inset-top,0px))] sm:border-x sm:border-[#2E2E2E] print:min-h-0 print:max-w-none print:border-0 print:bg-white print:p-0">
         <main className="flex flex-1 flex-col">
           {activeTab === 'picker' && (
             <PickerView
